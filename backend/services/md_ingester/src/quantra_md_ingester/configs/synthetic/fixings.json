@@ -1,0 +1,16 @@
+{
+  "source": "synthetic",
+  "dataset": "DEMO_FIXINGS",
+  "description": "Synthetic daily index fixings for indices without a free daily publisher (Euribor is licensed by EMMI). One value per business day of the index calendar, deterministic (seeded by date), labelled synthetic. Self-hosters with a licensed feed load the real values into the same series id through POST /v1/market-data/import, and stop this job.",
+  "series": [
+    {
+      "canonical_id": "EUR.RATES.SYN.EURIBOR6M.1D.RATE",
+      "tenor": "1D",
+      "quote_kind": "fixing",
+      "curve": "EUR.EURIBOR6M",
+      "level": 0.0215,
+      "calendar": "TARGET",
+      "description": "Euribor 6M daily fixing (SYNTHETIC, not the EMMI publication)"
+    }
+  ]
+}

@@ -1,0 +1,35 @@
+{
+  "name": "public_us_index_closes",
+  "description": "Keyless US index closes (source `index_closes`, opt-in). Format `index_history` (default): public daily index-history CSVs (header DATE,<SYMBOL>, MM/DD/YYYY) for SPX, RUT, DJX. Format `fred_graph`: FRED's public graph CSV (no API key) for NASDAQ-100. Values are index levels stored verbatim (units=level). Index levels are the property of their index providers and their redistribution is restricted: see the market-data sources documentation before enabling this source on a reachable host. The files are updated after the US close; a run on day D sees D's close once republished.",
+  "series": [
+    {
+      "vendor_id": "RUT",
+      "url": "https://cdn.cboe.com/api/global/us_indices/daily_prices/RUT_History.csv",
+      "canonical_id": "USD.EQ.INDEX.RTY.1D.LEVEL",
+      "tenor": "1D",
+      "description": "Russell 2000 Index close (public index history)"
+    },
+    {
+      "vendor_id": "SPX",
+      "url": "https://cdn.cboe.com/api/global/us_indices/daily_prices/SPX_History.csv",
+      "canonical_id": "USD.EQ.INDEX.SPX.1D.LEVEL",
+      "tenor": "1D",
+      "description": "S&P 500 index close"
+    },
+    {
+      "vendor_id": "DJX",
+      "url": "https://cdn.cboe.com/api/global/us_indices/daily_prices/DJX_History.csv",
+      "canonical_id": "USD.EQ.INDEX.DJX.1D.LEVEL",
+      "tenor": "1D",
+      "description": "Dow Jones Industrial Average 1/100 (DJX) close (public index history)"
+    },
+    {
+      "vendor_id": "NASDAQ100",
+      "format": "fred_graph",
+      "url": "https://fred.stlouisfed.org/graph/fredgraph.csv?id=NASDAQ100",
+      "canonical_id": "USD.EQ.INDEX.NDX.1D.LEVEL",
+      "tenor": "1D",
+      "description": "NASDAQ-100 index close"
+    }
+  ]
+}

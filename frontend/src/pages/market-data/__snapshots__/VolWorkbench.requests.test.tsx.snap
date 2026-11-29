@@ -1,0 +1,3470 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`VolWorkbench request snapshots > SABR Calibrate now: calibrate request then the fitted-smile sample > calibrate 1`] = `
+{
+  "discounting_curve_id": "eur_disc",
+  "forwarding_curve_id": "eur_fwd_6m",
+  "pricing": {
+    "as_of_date": "2025-01-15",
+    "curves": [
+      {
+        "bootstrap_trait": "Discount",
+        "day_counter": "Actual365Fixed",
+        "id": "eur_disc",
+        "interpolator": "LogLinear",
+        "points": [
+          {
+            "point": {
+              "calendar": "TARGET",
+              "float_index": {
+                "id": "EURIBOR_6M",
+              },
+              "fwd_start": {
+                "n": 0,
+                "unit": "Days",
+              },
+              "rate": 0.025,
+              "spread": 0,
+              "sw_fixed_leg_convention": "ModifiedFollowing",
+              "sw_fixed_leg_day_counter": "Thirty360",
+              "sw_fixed_leg_frequency": "Annual",
+              "sw_floating_leg_index": "EURIBOR_6M",
+              "tenor": {
+                "n": 2,
+                "unit": "Years",
+              },
+            },
+            "type": "SwapHelper",
+          },
+          {
+            "point": {
+              "calendar": "TARGET",
+              "float_index": {
+                "id": "EURIBOR_6M",
+              },
+              "fwd_start": {
+                "n": 0,
+                "unit": "Days",
+              },
+              "rate": 0.028,
+              "spread": 0,
+              "sw_fixed_leg_convention": "ModifiedFollowing",
+              "sw_fixed_leg_day_counter": "Thirty360",
+              "sw_fixed_leg_frequency": "Annual",
+              "sw_floating_leg_index": "EURIBOR_6M",
+              "tenor": {
+                "n": 10,
+                "unit": "Years",
+              },
+            },
+            "type": "SwapHelper",
+          },
+          {
+            "point": {
+              "calendar": "TARGET",
+              "float_index": {
+                "id": "EURIBOR_6M",
+              },
+              "fwd_start": {
+                "n": 0,
+                "unit": "Days",
+              },
+              "rate": 0.03,
+              "spread": 0,
+              "sw_fixed_leg_convention": "ModifiedFollowing",
+              "sw_fixed_leg_day_counter": "Thirty360",
+              "sw_fixed_leg_frequency": "Annual",
+              "sw_floating_leg_index": "EURIBOR_6M",
+              "tenor": {
+                "n": 30,
+                "unit": "Years",
+              },
+            },
+            "type": "SwapHelper",
+          },
+        ],
+        "reference_date": "2025-01-15",
+      },
+      {
+        "bootstrap_trait": "Discount",
+        "day_counter": "Actual365Fixed",
+        "id": "eur_fwd_6m",
+        "interpolator": "LogLinear",
+        "points": [
+          {
+            "point": {
+              "calendar": "TARGET",
+              "float_index": {
+                "id": "EURIBOR_6M",
+              },
+              "fwd_start": {
+                "n": 0,
+                "unit": "Days",
+              },
+              "rate": 0.027,
+              "spread": 0,
+              "sw_fixed_leg_convention": "ModifiedFollowing",
+              "sw_fixed_leg_day_counter": "Thirty360",
+              "sw_fixed_leg_frequency": "Annual",
+              "sw_floating_leg_index": "EURIBOR_6M",
+              "tenor": {
+                "n": 2,
+                "unit": "Years",
+              },
+            },
+            "type": "SwapHelper",
+          },
+          {
+            "point": {
+              "calendar": "TARGET",
+              "float_index": {
+                "id": "EURIBOR_6M",
+              },
+              "fwd_start": {
+                "n": 0,
+                "unit": "Days",
+              },
+              "rate": 0.03,
+              "spread": 0,
+              "sw_fixed_leg_convention": "ModifiedFollowing",
+              "sw_fixed_leg_day_counter": "Thirty360",
+              "sw_fixed_leg_frequency": "Annual",
+              "sw_floating_leg_index": "EURIBOR_6M",
+              "tenor": {
+                "n": 10,
+                "unit": "Years",
+              },
+            },
+            "type": "SwapHelper",
+          },
+          {
+            "point": {
+              "calendar": "TARGET",
+              "float_index": {
+                "id": "EURIBOR_6M",
+              },
+              "fwd_start": {
+                "n": 0,
+                "unit": "Days",
+              },
+              "rate": 0.032,
+              "spread": 0,
+              "sw_fixed_leg_convention": "ModifiedFollowing",
+              "sw_fixed_leg_day_counter": "Thirty360",
+              "sw_fixed_leg_frequency": "Annual",
+              "sw_floating_leg_index": "EURIBOR_6M",
+              "tenor": {
+                "n": 30,
+                "unit": "Years",
+              },
+            },
+            "type": "SwapHelper",
+          },
+        ],
+        "reference_date": "2025-01-15",
+      },
+    ],
+    "indices": [
+      {
+        "business_day_convention": "ModifiedFollowing",
+        "calendar": "TARGET",
+        "currency": "EUR",
+        "day_counter": "Actual360",
+        "end_of_month": false,
+        "fixing_days": 2,
+        "id": "EURIBOR_6M",
+        "index_type": "Ibor",
+        "name": "Euribor",
+        "tenor": {
+          "n": 6,
+          "unit": "Months",
+        },
+      },
+    ],
+    "swap_indices": [
+      {
+        "business_day_convention": "ModifiedFollowing",
+        "calendar": "TARGET",
+        "end_of_month": false,
+        "fixed_leg": {
+          "fixed_bdc": "ModifiedFollowing",
+          "fixed_calendar": "TARGET",
+          "fixed_date_rule": "Forward",
+          "fixed_day_counter": "Thirty360",
+          "fixed_eom": false,
+          "fixed_frequency": "Annual",
+          "fixed_term_bdc": "ModifiedFollowing",
+        },
+        "float_index_id": "EURIBOR_6M",
+        "float_leg": {
+          "float_bdc": "ModifiedFollowing",
+          "float_calendar": "TARGET",
+          "float_date_rule": "Forward",
+          "float_eom": false,
+          "float_tenor": {
+            "n": 6,
+            "unit": "Months",
+          },
+          "float_term_bdc": "ModifiedFollowing",
+        },
+        "id": "EUR_SWAP_6M",
+        "kind": "IborSwapIndex",
+        "spot_days": 2,
+      },
+    ],
+    "vol_surfaces": [
+      {
+        "id": "swpt_sabr_cal",
+        "payload": {
+          "payload": {
+            "base": {
+              "business_day_convention": "ModifiedFollowing",
+              "calendar": "TARGET",
+              "constant_vol": 0.01,
+              "day_counter": "Actual365Fixed",
+              "reference_date": "2025-01-15",
+              "shape": "SabrCalibrate",
+              "volatility_type": "Lognormal",
+            },
+            "beta_fixed": true,
+            "beta_value": 0.5,
+            "expiries": [
+              {
+                "n": 1,
+                "unit": "Years",
+              },
+            ],
+            "strikes": [
+              -0.005,
+              0,
+              0.005,
+            ],
+            "tenors": [
+              {
+                "n": 5,
+                "unit": "Years",
+              },
+            ],
+            "vols": {
+              "n_1": 1,
+              "n_2": 1,
+              "n_3": 3,
+              "values": [
+                0.34,
+                0.3,
+                0.29,
+              ],
+            },
+          },
+          "payload_type": "SwaptionSabrCalibrateSpec",
+          "swap_index_id": "EUR_SWAP_6M",
+        },
+        "payload_type": "SwaptionVolSpec",
+      },
+    ],
+  },
+  "vol_id": "swpt_sabr_cal",
+}
+`;
+
+exports[`VolWorkbench request snapshots > SABR Calibrate now: calibrate request then the fitted-smile sample > fitted-smile and auto-run samples 1`] = `
+[
+  {
+    "pricing": {
+      "as_of_date": "2025-01-15",
+      "curves": [
+        {
+          "bootstrap_trait": "Discount",
+          "day_counter": "Actual365Fixed",
+          "id": "eur_disc",
+          "interpolator": "LogLinear",
+          "points": [
+            {
+              "point": {
+                "calendar": "TARGET",
+                "float_index": {
+                  "id": "EURIBOR_6M",
+                },
+                "fwd_start": {
+                  "n": 0,
+                  "unit": "Days",
+                },
+                "rate": 0.025,
+                "spread": 0,
+                "sw_fixed_leg_convention": "ModifiedFollowing",
+                "sw_fixed_leg_day_counter": "Thirty360",
+                "sw_fixed_leg_frequency": "Annual",
+                "sw_floating_leg_index": "EURIBOR_6M",
+                "tenor": {
+                  "n": 2,
+                  "unit": "Years",
+                },
+              },
+              "type": "SwapHelper",
+            },
+            {
+              "point": {
+                "calendar": "TARGET",
+                "float_index": {
+                  "id": "EURIBOR_6M",
+                },
+                "fwd_start": {
+                  "n": 0,
+                  "unit": "Days",
+                },
+                "rate": 0.028,
+                "spread": 0,
+                "sw_fixed_leg_convention": "ModifiedFollowing",
+                "sw_fixed_leg_day_counter": "Thirty360",
+                "sw_fixed_leg_frequency": "Annual",
+                "sw_floating_leg_index": "EURIBOR_6M",
+                "tenor": {
+                  "n": 10,
+                  "unit": "Years",
+                },
+              },
+              "type": "SwapHelper",
+            },
+            {
+              "point": {
+                "calendar": "TARGET",
+                "float_index": {
+                  "id": "EURIBOR_6M",
+                },
+                "fwd_start": {
+                  "n": 0,
+                  "unit": "Days",
+                },
+                "rate": 0.03,
+                "spread": 0,
+                "sw_fixed_leg_convention": "ModifiedFollowing",
+                "sw_fixed_leg_day_counter": "Thirty360",
+                "sw_fixed_leg_frequency": "Annual",
+                "sw_floating_leg_index": "EURIBOR_6M",
+                "tenor": {
+                  "n": 30,
+                  "unit": "Years",
+                },
+              },
+              "type": "SwapHelper",
+            },
+          ],
+          "reference_date": "2025-01-15",
+        },
+        {
+          "bootstrap_trait": "Discount",
+          "day_counter": "Actual365Fixed",
+          "id": "eur_fwd_6m",
+          "interpolator": "LogLinear",
+          "points": [
+            {
+              "point": {
+                "calendar": "TARGET",
+                "float_index": {
+                  "id": "EURIBOR_6M",
+                },
+                "fwd_start": {
+                  "n": 0,
+                  "unit": "Days",
+                },
+                "rate": 0.027,
+                "spread": 0,
+                "sw_fixed_leg_convention": "ModifiedFollowing",
+                "sw_fixed_leg_day_counter": "Thirty360",
+                "sw_fixed_leg_frequency": "Annual",
+                "sw_floating_leg_index": "EURIBOR_6M",
+                "tenor": {
+                  "n": 2,
+                  "unit": "Years",
+                },
+              },
+              "type": "SwapHelper",
+            },
+            {
+              "point": {
+                "calendar": "TARGET",
+                "float_index": {
+                  "id": "EURIBOR_6M",
+                },
+                "fwd_start": {
+                  "n": 0,
+                  "unit": "Days",
+                },
+                "rate": 0.03,
+                "spread": 0,
+                "sw_fixed_leg_convention": "ModifiedFollowing",
+                "sw_fixed_leg_day_counter": "Thirty360",
+                "sw_fixed_leg_frequency": "Annual",
+                "sw_floating_leg_index": "EURIBOR_6M",
+                "tenor": {
+                  "n": 10,
+                  "unit": "Years",
+                },
+              },
+              "type": "SwapHelper",
+            },
+            {
+              "point": {
+                "calendar": "TARGET",
+                "float_index": {
+                  "id": "EURIBOR_6M",
+                },
+                "fwd_start": {
+                  "n": 0,
+                  "unit": "Days",
+                },
+                "rate": 0.032,
+                "spread": 0,
+                "sw_fixed_leg_convention": "ModifiedFollowing",
+                "sw_fixed_leg_day_counter": "Thirty360",
+                "sw_fixed_leg_frequency": "Annual",
+                "sw_floating_leg_index": "EURIBOR_6M",
+                "tenor": {
+                  "n": 30,
+                  "unit": "Years",
+                },
+              },
+              "type": "SwapHelper",
+            },
+          ],
+          "reference_date": "2025-01-15",
+        },
+      ],
+      "indices": [
+        {
+          "business_day_convention": "ModifiedFollowing",
+          "calendar": "TARGET",
+          "currency": "EUR",
+          "day_counter": "Actual360",
+          "end_of_month": false,
+          "fixing_days": 2,
+          "id": "EURIBOR_6M",
+          "index_type": "Ibor",
+          "name": "Euribor",
+          "tenor": {
+            "n": 6,
+            "unit": "Months",
+          },
+        },
+      ],
+      "swap_indices": [
+        {
+          "business_day_convention": "ModifiedFollowing",
+          "calendar": "TARGET",
+          "end_of_month": false,
+          "fixed_leg": {
+            "fixed_bdc": "ModifiedFollowing",
+            "fixed_calendar": "TARGET",
+            "fixed_date_rule": "Forward",
+            "fixed_day_counter": "Thirty360",
+            "fixed_eom": false,
+            "fixed_frequency": "Annual",
+            "fixed_term_bdc": "ModifiedFollowing",
+          },
+          "float_index_id": "EURIBOR_6M",
+          "float_leg": {
+            "float_bdc": "ModifiedFollowing",
+            "float_calendar": "TARGET",
+            "float_date_rule": "Forward",
+            "float_eom": false,
+            "float_tenor": {
+              "n": 6,
+              "unit": "Months",
+            },
+            "float_term_bdc": "ModifiedFollowing",
+          },
+          "id": "EUR_SWAP_6M",
+          "kind": "IborSwapIndex",
+          "spot_days": 2,
+        },
+      ],
+      "vol_surfaces": [
+        {
+          "id": "swpt_sabr_cal",
+          "payload": {
+            "payload": {
+              "base": {
+                "business_day_convention": "ModifiedFollowing",
+                "calendar": "TARGET",
+                "constant_vol": 0.01,
+                "day_counter": "Actual365Fixed",
+                "reference_date": "2025-01-15",
+                "shape": "SabrCalibrate",
+                "volatility_type": "Lognormal",
+              },
+              "beta_fixed": true,
+              "beta_value": 0.5,
+              "expiries": [
+                {
+                  "n": 1,
+                  "unit": "Years",
+                },
+              ],
+              "strikes": [
+                -0.005,
+                0,
+                0.005,
+              ],
+              "tenors": [
+                {
+                  "n": 5,
+                  "unit": "Years",
+                },
+              ],
+              "vols": {
+                "n_1": 1,
+                "n_2": 1,
+                "n_3": 3,
+                "values": [
+                  0.34,
+                  0.3,
+                  0.29,
+                ],
+              },
+            },
+            "payload_type": "SwaptionSabrCalibrateSpec",
+            "swap_index_id": "EUR_SWAP_6M",
+          },
+          "payload_type": "SwaptionVolSpec",
+        },
+      ],
+    },
+    "queries": [
+      {
+        "discounting_curve_id": "eur_disc",
+        "expiry_grid": {
+          "grid": {
+            "business_day_convention": "ModifiedFollowing",
+            "calendar": "TARGET",
+            "tenors": [
+              {
+                "n": 1,
+                "unit": "Years",
+              },
+            ],
+          },
+          "grid_type": "TenorGrid",
+        },
+        "forwarding_curve_id": "eur_fwd_6m",
+        "options": {
+          "allow_extrapolation": true,
+          "max_points": 10000,
+        },
+        "output_mode": "SmileSlice",
+        "slice_expiry_index": 0,
+        "slice_tenor_index": 0,
+        "strike_grid": {
+          "axis": "AbsoluteStrike",
+          "strikes": [
+            0.023100000000000002,
+            0.0234,
+            0.0237,
+            0.024,
+            0.024300000000000002,
+            0.0246,
+            0.024900000000000002,
+            0.0252,
+            0.025500000000000002,
+            0.0258,
+            0.0261,
+            0.0264,
+            0.0267,
+            0.027,
+            0.0273,
+            0.0276,
+            0.0279,
+            0.0282,
+            0.0285,
+            0.0288,
+            0.0291,
+            0.029400000000000003,
+            0.0297,
+            0.030000000000000002,
+            0.0303,
+            0.030600000000000002,
+            0.0309,
+            0.031200000000000002,
+            0.0315,
+            0.0318,
+            0.032100000000000004,
+            0.0324,
+            0.0327,
+            0.033,
+            0.0333,
+            0.0336,
+            0.0339,
+            0.0342,
+            0.0345,
+            0.0348,
+            0.0351,
+          ],
+        },
+        "surface_type": "Swaption",
+        "swap_index_id": "EUR_SWAP_6M",
+        "tenor_grid": {
+          "grid": {
+            "tenors": [
+              {
+                "n": 5,
+                "unit": "Years",
+              },
+            ],
+          },
+          "grid_type": "TenorGrid",
+        },
+        "vol_id": "swpt_sabr_cal",
+      },
+    ],
+  },
+]
+`;
+
+exports[`VolWorkbench request snapshots > auto-sample on open: atm 1`] = `
+[
+  {
+    "pricing": {
+      "as_of_date": "2025-01-15",
+      "curves": [
+        {
+          "bootstrap_trait": "Discount",
+          "day_counter": "Actual365Fixed",
+          "id": "eur_disc",
+          "interpolator": "LogLinear",
+          "points": [
+            {
+              "point": {
+                "calendar": "TARGET",
+                "float_index": {
+                  "id": "EURIBOR_6M",
+                },
+                "fwd_start": {
+                  "n": 0,
+                  "unit": "Days",
+                },
+                "rate": 0.025,
+                "spread": 0,
+                "sw_fixed_leg_convention": "ModifiedFollowing",
+                "sw_fixed_leg_day_counter": "Thirty360",
+                "sw_fixed_leg_frequency": "Annual",
+                "sw_floating_leg_index": "EURIBOR_6M",
+                "tenor": {
+                  "n": 2,
+                  "unit": "Years",
+                },
+              },
+              "type": "SwapHelper",
+            },
+            {
+              "point": {
+                "calendar": "TARGET",
+                "float_index": {
+                  "id": "EURIBOR_6M",
+                },
+                "fwd_start": {
+                  "n": 0,
+                  "unit": "Days",
+                },
+                "rate": 0.028,
+                "spread": 0,
+                "sw_fixed_leg_convention": "ModifiedFollowing",
+                "sw_fixed_leg_day_counter": "Thirty360",
+                "sw_fixed_leg_frequency": "Annual",
+                "sw_floating_leg_index": "EURIBOR_6M",
+                "tenor": {
+                  "n": 10,
+                  "unit": "Years",
+                },
+              },
+              "type": "SwapHelper",
+            },
+            {
+              "point": {
+                "calendar": "TARGET",
+                "float_index": {
+                  "id": "EURIBOR_6M",
+                },
+                "fwd_start": {
+                  "n": 0,
+                  "unit": "Days",
+                },
+                "rate": 0.03,
+                "spread": 0,
+                "sw_fixed_leg_convention": "ModifiedFollowing",
+                "sw_fixed_leg_day_counter": "Thirty360",
+                "sw_fixed_leg_frequency": "Annual",
+                "sw_floating_leg_index": "EURIBOR_6M",
+                "tenor": {
+                  "n": 30,
+                  "unit": "Years",
+                },
+              },
+              "type": "SwapHelper",
+            },
+          ],
+          "reference_date": "2025-01-15",
+        },
+        {
+          "bootstrap_trait": "Discount",
+          "day_counter": "Actual365Fixed",
+          "id": "eur_fwd_6m",
+          "interpolator": "LogLinear",
+          "points": [
+            {
+              "point": {
+                "calendar": "TARGET",
+                "float_index": {
+                  "id": "EURIBOR_6M",
+                },
+                "fwd_start": {
+                  "n": 0,
+                  "unit": "Days",
+                },
+                "rate": 0.027,
+                "spread": 0,
+                "sw_fixed_leg_convention": "ModifiedFollowing",
+                "sw_fixed_leg_day_counter": "Thirty360",
+                "sw_fixed_leg_frequency": "Annual",
+                "sw_floating_leg_index": "EURIBOR_6M",
+                "tenor": {
+                  "n": 2,
+                  "unit": "Years",
+                },
+              },
+              "type": "SwapHelper",
+            },
+            {
+              "point": {
+                "calendar": "TARGET",
+                "float_index": {
+                  "id": "EURIBOR_6M",
+                },
+                "fwd_start": {
+                  "n": 0,
+                  "unit": "Days",
+                },
+                "rate": 0.03,
+                "spread": 0,
+                "sw_fixed_leg_convention": "ModifiedFollowing",
+                "sw_fixed_leg_day_counter": "Thirty360",
+                "sw_fixed_leg_frequency": "Annual",
+                "sw_floating_leg_index": "EURIBOR_6M",
+                "tenor": {
+                  "n": 10,
+                  "unit": "Years",
+                },
+              },
+              "type": "SwapHelper",
+            },
+            {
+              "point": {
+                "calendar": "TARGET",
+                "float_index": {
+                  "id": "EURIBOR_6M",
+                },
+                "fwd_start": {
+                  "n": 0,
+                  "unit": "Days",
+                },
+                "rate": 0.032,
+                "spread": 0,
+                "sw_fixed_leg_convention": "ModifiedFollowing",
+                "sw_fixed_leg_day_counter": "Thirty360",
+                "sw_fixed_leg_frequency": "Annual",
+                "sw_floating_leg_index": "EURIBOR_6M",
+                "tenor": {
+                  "n": 30,
+                  "unit": "Years",
+                },
+              },
+              "type": "SwapHelper",
+            },
+          ],
+          "reference_date": "2025-01-15",
+        },
+      ],
+      "indices": [
+        {
+          "business_day_convention": "ModifiedFollowing",
+          "calendar": "TARGET",
+          "currency": "EUR",
+          "day_counter": "Actual360",
+          "end_of_month": false,
+          "fixing_days": 2,
+          "id": "EURIBOR_6M",
+          "index_type": "Ibor",
+          "name": "Euribor",
+          "tenor": {
+            "n": 6,
+            "unit": "Months",
+          },
+        },
+      ],
+      "swap_indices": [
+        {
+          "business_day_convention": "ModifiedFollowing",
+          "calendar": "TARGET",
+          "end_of_month": false,
+          "fixed_leg": {
+            "fixed_bdc": "ModifiedFollowing",
+            "fixed_calendar": "TARGET",
+            "fixed_date_rule": "Forward",
+            "fixed_day_counter": "Thirty360",
+            "fixed_eom": false,
+            "fixed_frequency": "Annual",
+            "fixed_term_bdc": "ModifiedFollowing",
+          },
+          "float_index_id": "EURIBOR_6M",
+          "float_leg": {
+            "float_bdc": "ModifiedFollowing",
+            "float_calendar": "TARGET",
+            "float_date_rule": "Forward",
+            "float_eom": false,
+            "float_tenor": {
+              "n": 6,
+              "unit": "Months",
+            },
+            "float_term_bdc": "ModifiedFollowing",
+          },
+          "id": "EUR_SWAP_6M",
+          "kind": "IborSwapIndex",
+          "spot_days": 2,
+        },
+      ],
+      "vol_surfaces": [
+        {
+          "id": "swpt_atm",
+          "payload": {
+            "payload": {
+              "base": {
+                "business_day_convention": "ModifiedFollowing",
+                "calendar": "TARGET",
+                "constant_vol": 0.01,
+                "day_counter": "Actual365Fixed",
+                "reference_date": "2025-01-15",
+                "shape": "AtmMatrix2D",
+                "volatility_type": "Normal",
+              },
+              "expiries": [
+                {
+                  "n": 1,
+                  "unit": "Years",
+                },
+                {
+                  "n": 5,
+                  "unit": "Years",
+                },
+              ],
+              "tenors": [
+                {
+                  "n": 2,
+                  "unit": "Years",
+                },
+                {
+                  "n": 10,
+                  "unit": "Years",
+                },
+              ],
+              "vols": {
+                "n_cols": 2,
+                "n_rows": 2,
+                "quote_ids": [
+                  "",
+                  "",
+                  "",
+                  "EUR.SWPT.VOL.5Y10Y",
+                ],
+                "values": [
+                  0.0081,
+                  0.0079,
+                  0.0077,
+                  null,
+                ],
+              },
+            },
+            "payload_type": "SwaptionVolAtmMatrixSpec",
+            "swap_index_id": "EUR_SWAP_6M",
+          },
+          "payload_type": "SwaptionVolSpec",
+        },
+      ],
+    },
+    "queries": [
+      {
+        "expiry_grid": {
+          "grid": {
+            "business_day_convention": "ModifiedFollowing",
+            "calendar": "TARGET",
+            "tenors": [
+              {
+                "n": 1,
+                "unit": "Months",
+              },
+              {
+                "n": 3,
+                "unit": "Months",
+              },
+              {
+                "n": 6,
+                "unit": "Months",
+              },
+              {
+                "n": 1,
+                "unit": "Years",
+              },
+              {
+                "n": 2,
+                "unit": "Years",
+              },
+              {
+                "n": 3,
+                "unit": "Years",
+              },
+              {
+                "n": 5,
+                "unit": "Years",
+              },
+              {
+                "n": 7,
+                "unit": "Years",
+              },
+            ],
+          },
+          "grid_type": "TenorGrid",
+        },
+        "options": {
+          "allow_extrapolation": true,
+          "max_points": 10000,
+        },
+        "output_mode": "Cube",
+        "strike_grid": {
+          "axis": "AbsoluteStrike",
+          "strikes": [
+            -0.02,
+            -0.015,
+            -0.01,
+            -0.0075,
+            -0.005,
+            -0.0025,
+            0,
+            0.0025,
+            0.005,
+            0.0075,
+            0.01,
+            0.015,
+            0.02,
+          ],
+        },
+        "surface_type": "Swaption",
+        "swap_index_id": "EUR_SWAP_6M",
+        "tenor_grid": {
+          "grid": {
+            "tenors": [
+              {
+                "n": 1,
+                "unit": "Years",
+              },
+              {
+                "n": 2,
+                "unit": "Years",
+              },
+              {
+                "n": 3,
+                "unit": "Years",
+              },
+              {
+                "n": 5,
+                "unit": "Years",
+              },
+              {
+                "n": 7,
+                "unit": "Years",
+              },
+              {
+                "n": 10,
+                "unit": "Years",
+              },
+              {
+                "n": 15,
+                "unit": "Years",
+              },
+              {
+                "n": 20,
+                "unit": "Years",
+              },
+            ],
+          },
+          "grid_type": "TenorGrid",
+        },
+        "vol_id": "swpt_atm",
+      },
+    ],
+  },
+]
+`;
+
+exports[`VolWorkbench request snapshots > auto-sample on open: constant 1`] = `
+[
+  {
+    "pricing": {
+      "as_of_date": "2025-01-15",
+      "curves": [
+        {
+          "bootstrap_trait": "Discount",
+          "day_counter": "Actual365Fixed",
+          "id": "eur_disc",
+          "interpolator": "LogLinear",
+          "points": [
+            {
+              "point": {
+                "calendar": "TARGET",
+                "float_index": {
+                  "id": "EURIBOR_6M",
+                },
+                "fwd_start": {
+                  "n": 0,
+                  "unit": "Days",
+                },
+                "rate": 0.025,
+                "spread": 0,
+                "sw_fixed_leg_convention": "ModifiedFollowing",
+                "sw_fixed_leg_day_counter": "Thirty360",
+                "sw_fixed_leg_frequency": "Annual",
+                "sw_floating_leg_index": "EURIBOR_6M",
+                "tenor": {
+                  "n": 2,
+                  "unit": "Years",
+                },
+              },
+              "type": "SwapHelper",
+            },
+            {
+              "point": {
+                "calendar": "TARGET",
+                "float_index": {
+                  "id": "EURIBOR_6M",
+                },
+                "fwd_start": {
+                  "n": 0,
+                  "unit": "Days",
+                },
+                "rate": 0.028,
+                "spread": 0,
+                "sw_fixed_leg_convention": "ModifiedFollowing",
+                "sw_fixed_leg_day_counter": "Thirty360",
+                "sw_fixed_leg_frequency": "Annual",
+                "sw_floating_leg_index": "EURIBOR_6M",
+                "tenor": {
+                  "n": 10,
+                  "unit": "Years",
+                },
+              },
+              "type": "SwapHelper",
+            },
+            {
+              "point": {
+                "calendar": "TARGET",
+                "float_index": {
+                  "id": "EURIBOR_6M",
+                },
+                "fwd_start": {
+                  "n": 0,
+                  "unit": "Days",
+                },
+                "rate": 0.03,
+                "spread": 0,
+                "sw_fixed_leg_convention": "ModifiedFollowing",
+                "sw_fixed_leg_day_counter": "Thirty360",
+                "sw_fixed_leg_frequency": "Annual",
+                "sw_floating_leg_index": "EURIBOR_6M",
+                "tenor": {
+                  "n": 30,
+                  "unit": "Years",
+                },
+              },
+              "type": "SwapHelper",
+            },
+          ],
+          "reference_date": "2025-01-15",
+        },
+        {
+          "bootstrap_trait": "Discount",
+          "day_counter": "Actual365Fixed",
+          "id": "eur_fwd_6m",
+          "interpolator": "LogLinear",
+          "points": [
+            {
+              "point": {
+                "calendar": "TARGET",
+                "float_index": {
+                  "id": "EURIBOR_6M",
+                },
+                "fwd_start": {
+                  "n": 0,
+                  "unit": "Days",
+                },
+                "rate": 0.027,
+                "spread": 0,
+                "sw_fixed_leg_convention": "ModifiedFollowing",
+                "sw_fixed_leg_day_counter": "Thirty360",
+                "sw_fixed_leg_frequency": "Annual",
+                "sw_floating_leg_index": "EURIBOR_6M",
+                "tenor": {
+                  "n": 2,
+                  "unit": "Years",
+                },
+              },
+              "type": "SwapHelper",
+            },
+            {
+              "point": {
+                "calendar": "TARGET",
+                "float_index": {
+                  "id": "EURIBOR_6M",
+                },
+                "fwd_start": {
+                  "n": 0,
+                  "unit": "Days",
+                },
+                "rate": 0.03,
+                "spread": 0,
+                "sw_fixed_leg_convention": "ModifiedFollowing",
+                "sw_fixed_leg_day_counter": "Thirty360",
+                "sw_fixed_leg_frequency": "Annual",
+                "sw_floating_leg_index": "EURIBOR_6M",
+                "tenor": {
+                  "n": 10,
+                  "unit": "Years",
+                },
+              },
+              "type": "SwapHelper",
+            },
+            {
+              "point": {
+                "calendar": "TARGET",
+                "float_index": {
+                  "id": "EURIBOR_6M",
+                },
+                "fwd_start": {
+                  "n": 0,
+                  "unit": "Days",
+                },
+                "rate": 0.032,
+                "spread": 0,
+                "sw_fixed_leg_convention": "ModifiedFollowing",
+                "sw_fixed_leg_day_counter": "Thirty360",
+                "sw_fixed_leg_frequency": "Annual",
+                "sw_floating_leg_index": "EURIBOR_6M",
+                "tenor": {
+                  "n": 30,
+                  "unit": "Years",
+                },
+              },
+              "type": "SwapHelper",
+            },
+          ],
+          "reference_date": "2025-01-15",
+        },
+      ],
+      "indices": [
+        {
+          "business_day_convention": "ModifiedFollowing",
+          "calendar": "TARGET",
+          "currency": "EUR",
+          "day_counter": "Actual360",
+          "end_of_month": false,
+          "fixing_days": 2,
+          "id": "EURIBOR_6M",
+          "index_type": "Ibor",
+          "name": "Euribor",
+          "tenor": {
+            "n": 6,
+            "unit": "Months",
+          },
+        },
+      ],
+      "swap_indices": [
+        {
+          "business_day_convention": "ModifiedFollowing",
+          "calendar": "TARGET",
+          "end_of_month": false,
+          "fixed_leg": {
+            "fixed_bdc": "ModifiedFollowing",
+            "fixed_calendar": "TARGET",
+            "fixed_date_rule": "Forward",
+            "fixed_day_counter": "Thirty360",
+            "fixed_eom": false,
+            "fixed_frequency": "Annual",
+            "fixed_term_bdc": "ModifiedFollowing",
+          },
+          "float_index_id": "EURIBOR_6M",
+          "float_leg": {
+            "float_bdc": "ModifiedFollowing",
+            "float_calendar": "TARGET",
+            "float_date_rule": "Forward",
+            "float_eom": false,
+            "float_tenor": {
+              "n": 6,
+              "unit": "Months",
+            },
+            "float_term_bdc": "ModifiedFollowing",
+          },
+          "id": "EUR_SWAP_6M",
+          "kind": "IborSwapIndex",
+          "spot_days": 2,
+        },
+      ],
+      "vol_surfaces": [
+        {
+          "id": "swpt_const",
+          "payload": {
+            "payload": {
+              "base": {
+                "business_day_convention": "ModifiedFollowing",
+                "calendar": "TARGET",
+                "constant_vol": 0.0085,
+                "day_counter": "Actual365Fixed",
+                "reference_date": "2025-01-15",
+                "shape": "Constant",
+                "volatility_type": "Normal",
+              },
+            },
+            "payload_type": "SwaptionVolConstantSpec",
+            "swap_index_id": "EUR_SWAP_6M",
+          },
+          "payload_type": "SwaptionVolSpec",
+        },
+      ],
+    },
+    "queries": [
+      {
+        "expiry_grid": {
+          "grid": {
+            "business_day_convention": "ModifiedFollowing",
+            "calendar": "TARGET",
+            "tenors": [
+              {
+                "n": 1,
+                "unit": "Months",
+              },
+              {
+                "n": 3,
+                "unit": "Months",
+              },
+              {
+                "n": 6,
+                "unit": "Months",
+              },
+              {
+                "n": 1,
+                "unit": "Years",
+              },
+              {
+                "n": 2,
+                "unit": "Years",
+              },
+              {
+                "n": 3,
+                "unit": "Years",
+              },
+              {
+                "n": 5,
+                "unit": "Years",
+              },
+              {
+                "n": 7,
+                "unit": "Years",
+              },
+            ],
+          },
+          "grid_type": "TenorGrid",
+        },
+        "options": {
+          "allow_extrapolation": true,
+          "max_points": 10000,
+        },
+        "output_mode": "Cube",
+        "strike_grid": {
+          "axis": "AbsoluteStrike",
+          "strikes": [
+            -0.02,
+            -0.015,
+            -0.01,
+            -0.0075,
+            -0.005,
+            -0.0025,
+            0,
+            0.0025,
+            0.005,
+            0.0075,
+            0.01,
+            0.015,
+            0.02,
+          ],
+        },
+        "surface_type": "Swaption",
+        "swap_index_id": "EUR_SWAP_6M",
+        "tenor_grid": {
+          "grid": {
+            "tenors": [
+              {
+                "n": 1,
+                "unit": "Years",
+              },
+              {
+                "n": 2,
+                "unit": "Years",
+              },
+              {
+                "n": 3,
+                "unit": "Years",
+              },
+              {
+                "n": 5,
+                "unit": "Years",
+              },
+              {
+                "n": 7,
+                "unit": "Years",
+              },
+              {
+                "n": 10,
+                "unit": "Years",
+              },
+              {
+                "n": 15,
+                "unit": "Years",
+              },
+              {
+                "n": 20,
+                "unit": "Years",
+              },
+            ],
+          },
+          "grid_type": "TenorGrid",
+        },
+        "vol_id": "swpt_const",
+      },
+    ],
+  },
+]
+`;
+
+exports[`VolWorkbench request snapshots > auto-sample on open: cube 1`] = `
+[
+  {
+    "pricing": {
+      "as_of_date": "2025-01-15",
+      "curves": [
+        {
+          "bootstrap_trait": "Discount",
+          "day_counter": "Actual365Fixed",
+          "id": "eur_disc",
+          "interpolator": "LogLinear",
+          "points": [
+            {
+              "point": {
+                "calendar": "TARGET",
+                "float_index": {
+                  "id": "EURIBOR_6M",
+                },
+                "fwd_start": {
+                  "n": 0,
+                  "unit": "Days",
+                },
+                "rate": 0.025,
+                "spread": 0,
+                "sw_fixed_leg_convention": "ModifiedFollowing",
+                "sw_fixed_leg_day_counter": "Thirty360",
+                "sw_fixed_leg_frequency": "Annual",
+                "sw_floating_leg_index": "EURIBOR_6M",
+                "tenor": {
+                  "n": 2,
+                  "unit": "Years",
+                },
+              },
+              "type": "SwapHelper",
+            },
+            {
+              "point": {
+                "calendar": "TARGET",
+                "float_index": {
+                  "id": "EURIBOR_6M",
+                },
+                "fwd_start": {
+                  "n": 0,
+                  "unit": "Days",
+                },
+                "rate": 0.028,
+                "spread": 0,
+                "sw_fixed_leg_convention": "ModifiedFollowing",
+                "sw_fixed_leg_day_counter": "Thirty360",
+                "sw_fixed_leg_frequency": "Annual",
+                "sw_floating_leg_index": "EURIBOR_6M",
+                "tenor": {
+                  "n": 10,
+                  "unit": "Years",
+                },
+              },
+              "type": "SwapHelper",
+            },
+            {
+              "point": {
+                "calendar": "TARGET",
+                "float_index": {
+                  "id": "EURIBOR_6M",
+                },
+                "fwd_start": {
+                  "n": 0,
+                  "unit": "Days",
+                },
+                "rate": 0.03,
+                "spread": 0,
+                "sw_fixed_leg_convention": "ModifiedFollowing",
+                "sw_fixed_leg_day_counter": "Thirty360",
+                "sw_fixed_leg_frequency": "Annual",
+                "sw_floating_leg_index": "EURIBOR_6M",
+                "tenor": {
+                  "n": 30,
+                  "unit": "Years",
+                },
+              },
+              "type": "SwapHelper",
+            },
+          ],
+          "reference_date": "2025-01-15",
+        },
+        {
+          "bootstrap_trait": "Discount",
+          "day_counter": "Actual365Fixed",
+          "id": "eur_fwd_6m",
+          "interpolator": "LogLinear",
+          "points": [
+            {
+              "point": {
+                "calendar": "TARGET",
+                "float_index": {
+                  "id": "EURIBOR_6M",
+                },
+                "fwd_start": {
+                  "n": 0,
+                  "unit": "Days",
+                },
+                "rate": 0.027,
+                "spread": 0,
+                "sw_fixed_leg_convention": "ModifiedFollowing",
+                "sw_fixed_leg_day_counter": "Thirty360",
+                "sw_fixed_leg_frequency": "Annual",
+                "sw_floating_leg_index": "EURIBOR_6M",
+                "tenor": {
+                  "n": 2,
+                  "unit": "Years",
+                },
+              },
+              "type": "SwapHelper",
+            },
+            {
+              "point": {
+                "calendar": "TARGET",
+                "float_index": {
+                  "id": "EURIBOR_6M",
+                },
+                "fwd_start": {
+                  "n": 0,
+                  "unit": "Days",
+                },
+                "rate": 0.03,
+                "spread": 0,
+                "sw_fixed_leg_convention": "ModifiedFollowing",
+                "sw_fixed_leg_day_counter": "Thirty360",
+                "sw_fixed_leg_frequency": "Annual",
+                "sw_floating_leg_index": "EURIBOR_6M",
+                "tenor": {
+                  "n": 10,
+                  "unit": "Years",
+                },
+              },
+              "type": "SwapHelper",
+            },
+            {
+              "point": {
+                "calendar": "TARGET",
+                "float_index": {
+                  "id": "EURIBOR_6M",
+                },
+                "fwd_start": {
+                  "n": 0,
+                  "unit": "Days",
+                },
+                "rate": 0.032,
+                "spread": 0,
+                "sw_fixed_leg_convention": "ModifiedFollowing",
+                "sw_fixed_leg_day_counter": "Thirty360",
+                "sw_fixed_leg_frequency": "Annual",
+                "sw_floating_leg_index": "EURIBOR_6M",
+                "tenor": {
+                  "n": 30,
+                  "unit": "Years",
+                },
+              },
+              "type": "SwapHelper",
+            },
+          ],
+          "reference_date": "2025-01-15",
+        },
+      ],
+      "indices": [
+        {
+          "business_day_convention": "ModifiedFollowing",
+          "calendar": "TARGET",
+          "currency": "EUR",
+          "day_counter": "Actual360",
+          "end_of_month": false,
+          "fixing_days": 2,
+          "id": "EURIBOR_6M",
+          "index_type": "Ibor",
+          "name": "Euribor",
+          "tenor": {
+            "n": 6,
+            "unit": "Months",
+          },
+        },
+      ],
+      "swap_indices": [
+        {
+          "business_day_convention": "ModifiedFollowing",
+          "calendar": "TARGET",
+          "end_of_month": false,
+          "fixed_leg": {
+            "fixed_bdc": "ModifiedFollowing",
+            "fixed_calendar": "TARGET",
+            "fixed_date_rule": "Forward",
+            "fixed_day_counter": "Thirty360",
+            "fixed_eom": false,
+            "fixed_frequency": "Annual",
+            "fixed_term_bdc": "ModifiedFollowing",
+          },
+          "float_index_id": "EURIBOR_6M",
+          "float_leg": {
+            "float_bdc": "ModifiedFollowing",
+            "float_calendar": "TARGET",
+            "float_date_rule": "Forward",
+            "float_eom": false,
+            "float_tenor": {
+              "n": 6,
+              "unit": "Months",
+            },
+            "float_term_bdc": "ModifiedFollowing",
+          },
+          "id": "EUR_SWAP_6M",
+          "kind": "IborSwapIndex",
+          "spot_days": 2,
+        },
+      ],
+      "vol_surfaces": [
+        {
+          "id": "swpt_cube",
+          "payload": {
+            "payload": {
+              "base": {
+                "business_day_convention": "ModifiedFollowing",
+                "calendar": "TARGET",
+                "constant_vol": 0.01,
+                "day_counter": "Actual365Fixed",
+                "reference_date": "2025-01-15",
+                "shape": "SmileCube3D",
+                "volatility_type": "Normal",
+              },
+              "expiries": [
+                {
+                  "n": 1,
+                  "unit": "Years",
+                },
+                {
+                  "n": 5,
+                  "unit": "Years",
+                },
+              ],
+              "strike_kind": "SpreadFromATM",
+              "strikes": [
+                -0.005,
+                0,
+                0.005,
+              ],
+              "tenors": [
+                {
+                  "n": 5,
+                  "unit": "Years",
+                },
+              ],
+              "vols": {
+                "n_1": 2,
+                "n_2": 1,
+                "n_3": 3,
+                "values": [
+                  0.0084,
+                  0.008,
+                  0.0083,
+                  0.0079,
+                  0.0076,
+                  0.0078,
+                ],
+              },
+            },
+            "payload_type": "SwaptionVolSmileCubeSpec",
+            "swap_index_id": "EUR_SWAP_6M",
+          },
+          "payload_type": "SwaptionVolSpec",
+        },
+      ],
+    },
+    "queries": [
+      {
+        "discounting_curve_id": "eur_disc",
+        "expiry_grid": {
+          "grid": {
+            "business_day_convention": "ModifiedFollowing",
+            "calendar": "TARGET",
+            "tenors": [
+              {
+                "n": 1,
+                "unit": "Months",
+              },
+              {
+                "n": 3,
+                "unit": "Months",
+              },
+              {
+                "n": 6,
+                "unit": "Months",
+              },
+              {
+                "n": 1,
+                "unit": "Years",
+              },
+              {
+                "n": 2,
+                "unit": "Years",
+              },
+              {
+                "n": 3,
+                "unit": "Years",
+              },
+              {
+                "n": 5,
+                "unit": "Years",
+              },
+              {
+                "n": 7,
+                "unit": "Years",
+              },
+            ],
+          },
+          "grid_type": "TenorGrid",
+        },
+        "forwarding_curve_id": "eur_fwd_6m",
+        "options": {
+          "allow_extrapolation": true,
+          "max_points": 10000,
+        },
+        "output_mode": "Cube",
+        "strike_grid": {
+          "axis": "SpreadFromATM",
+          "strikes": [
+            -0.02,
+            -0.015,
+            -0.01,
+            -0.0075,
+            -0.005,
+            -0.0025,
+            0,
+            0.0025,
+            0.005,
+            0.0075,
+            0.01,
+            0.015,
+            0.02,
+          ],
+        },
+        "surface_type": "Swaption",
+        "swap_index_id": "EUR_SWAP_6M",
+        "tenor_grid": {
+          "grid": {
+            "tenors": [
+              {
+                "n": 1,
+                "unit": "Years",
+              },
+              {
+                "n": 2,
+                "unit": "Years",
+              },
+              {
+                "n": 3,
+                "unit": "Years",
+              },
+              {
+                "n": 5,
+                "unit": "Years",
+              },
+              {
+                "n": 7,
+                "unit": "Years",
+              },
+              {
+                "n": 10,
+                "unit": "Years",
+              },
+              {
+                "n": 15,
+                "unit": "Years",
+              },
+              {
+                "n": 20,
+                "unit": "Years",
+              },
+            ],
+          },
+          "grid_type": "TenorGrid",
+        },
+        "vol_id": "swpt_cube",
+      },
+    ],
+  },
+]
+`;
+
+exports[`VolWorkbench request snapshots > auto-sample on open: equity 1`] = `
+[
+  {
+    "pricing": {
+      "as_of_date": "2025-01-15",
+      "curves": [
+        {
+          "bootstrap_trait": "Discount",
+          "day_counter": "Actual365Fixed",
+          "id": "eur_disc",
+          "interpolator": "LogLinear",
+          "points": [
+            {
+              "point": {
+                "calendar": "TARGET",
+                "float_index": {
+                  "id": "EURIBOR_6M",
+                },
+                "fwd_start": {
+                  "n": 0,
+                  "unit": "Days",
+                },
+                "rate": 0.025,
+                "spread": 0,
+                "sw_fixed_leg_convention": "ModifiedFollowing",
+                "sw_fixed_leg_day_counter": "Thirty360",
+                "sw_fixed_leg_frequency": "Annual",
+                "sw_floating_leg_index": "EURIBOR_6M",
+                "tenor": {
+                  "n": 2,
+                  "unit": "Years",
+                },
+              },
+              "type": "SwapHelper",
+            },
+            {
+              "point": {
+                "calendar": "TARGET",
+                "float_index": {
+                  "id": "EURIBOR_6M",
+                },
+                "fwd_start": {
+                  "n": 0,
+                  "unit": "Days",
+                },
+                "rate": 0.028,
+                "spread": 0,
+                "sw_fixed_leg_convention": "ModifiedFollowing",
+                "sw_fixed_leg_day_counter": "Thirty360",
+                "sw_fixed_leg_frequency": "Annual",
+                "sw_floating_leg_index": "EURIBOR_6M",
+                "tenor": {
+                  "n": 10,
+                  "unit": "Years",
+                },
+              },
+              "type": "SwapHelper",
+            },
+            {
+              "point": {
+                "calendar": "TARGET",
+                "float_index": {
+                  "id": "EURIBOR_6M",
+                },
+                "fwd_start": {
+                  "n": 0,
+                  "unit": "Days",
+                },
+                "rate": 0.03,
+                "spread": 0,
+                "sw_fixed_leg_convention": "ModifiedFollowing",
+                "sw_fixed_leg_day_counter": "Thirty360",
+                "sw_fixed_leg_frequency": "Annual",
+                "sw_floating_leg_index": "EURIBOR_6M",
+                "tenor": {
+                  "n": 30,
+                  "unit": "Years",
+                },
+              },
+              "type": "SwapHelper",
+            },
+          ],
+          "reference_date": "2025-01-15",
+        },
+        {
+          "bootstrap_trait": "Discount",
+          "day_counter": "Actual365Fixed",
+          "id": "eur_fwd_6m",
+          "interpolator": "LogLinear",
+          "points": [
+            {
+              "point": {
+                "calendar": "TARGET",
+                "float_index": {
+                  "id": "EURIBOR_6M",
+                },
+                "fwd_start": {
+                  "n": 0,
+                  "unit": "Days",
+                },
+                "rate": 0.027,
+                "spread": 0,
+                "sw_fixed_leg_convention": "ModifiedFollowing",
+                "sw_fixed_leg_day_counter": "Thirty360",
+                "sw_fixed_leg_frequency": "Annual",
+                "sw_floating_leg_index": "EURIBOR_6M",
+                "tenor": {
+                  "n": 2,
+                  "unit": "Years",
+                },
+              },
+              "type": "SwapHelper",
+            },
+            {
+              "point": {
+                "calendar": "TARGET",
+                "float_index": {
+                  "id": "EURIBOR_6M",
+                },
+                "fwd_start": {
+                  "n": 0,
+                  "unit": "Days",
+                },
+                "rate": 0.03,
+                "spread": 0,
+                "sw_fixed_leg_convention": "ModifiedFollowing",
+                "sw_fixed_leg_day_counter": "Thirty360",
+                "sw_fixed_leg_frequency": "Annual",
+                "sw_floating_leg_index": "EURIBOR_6M",
+                "tenor": {
+                  "n": 10,
+                  "unit": "Years",
+                },
+              },
+              "type": "SwapHelper",
+            },
+            {
+              "point": {
+                "calendar": "TARGET",
+                "float_index": {
+                  "id": "EURIBOR_6M",
+                },
+                "fwd_start": {
+                  "n": 0,
+                  "unit": "Days",
+                },
+                "rate": 0.032,
+                "spread": 0,
+                "sw_fixed_leg_convention": "ModifiedFollowing",
+                "sw_fixed_leg_day_counter": "Thirty360",
+                "sw_fixed_leg_frequency": "Annual",
+                "sw_floating_leg_index": "EURIBOR_6M",
+                "tenor": {
+                  "n": 30,
+                  "unit": "Years",
+                },
+              },
+              "type": "SwapHelper",
+            },
+          ],
+          "reference_date": "2025-01-15",
+        },
+      ],
+      "indices": [
+        {
+          "business_day_convention": "ModifiedFollowing",
+          "calendar": "TARGET",
+          "currency": "EUR",
+          "day_counter": "Actual360",
+          "end_of_month": false,
+          "fixing_days": 2,
+          "id": "EURIBOR_6M",
+          "index_type": "Ibor",
+          "name": "Euribor",
+          "tenor": {
+            "n": 6,
+            "unit": "Months",
+          },
+        },
+      ],
+      "vol_surfaces": [
+        {
+          "id": "eq_const",
+          "payload": {
+            "base": {
+              "business_day_convention": "Following",
+              "calendar": "NullCalendar",
+              "constant_vol": 0.22,
+              "day_counter": "Actual365Fixed",
+              "reference_date": "2025-01-15",
+              "shape": "Constant",
+            },
+          },
+          "payload_type": "BlackVolSpec",
+        },
+      ],
+    },
+    "queries": [
+      {
+        "expiry_grid": {
+          "grid": {
+            "business_day_convention": "Following",
+            "calendar": "NullCalendar",
+            "tenors": [
+              {
+                "n": 1,
+                "unit": "Months",
+              },
+              {
+                "n": 3,
+                "unit": "Months",
+              },
+              {
+                "n": 6,
+                "unit": "Months",
+              },
+              {
+                "n": 1,
+                "unit": "Years",
+              },
+              {
+                "n": 2,
+                "unit": "Years",
+              },
+              {
+                "n": 3,
+                "unit": "Years",
+              },
+              {
+                "n": 5,
+                "unit": "Years",
+              },
+              {
+                "n": 7,
+                "unit": "Years",
+              },
+              {
+                "n": 10,
+                "unit": "Years",
+              },
+            ],
+          },
+          "grid_type": "TenorGrid",
+        },
+        "options": {
+          "allow_extrapolation": true,
+          "max_points": 10000,
+        },
+        "output_mode": "Cube",
+        "strike_grid": {
+          "axis": "AbsoluteStrike",
+          "strikes": [
+            80,
+            100,
+            120,
+          ],
+        },
+        "surface_type": "EquityBlack",
+        "vol_id": "eq_const",
+      },
+    ],
+  },
+]
+`;
+
+exports[`VolWorkbench request snapshots > auto-sample on open: sabrCalibrate 1`] = `
+[
+  {
+    "pricing": {
+      "as_of_date": "2025-01-15",
+      "curves": [
+        {
+          "bootstrap_trait": "Discount",
+          "day_counter": "Actual365Fixed",
+          "id": "eur_disc",
+          "interpolator": "LogLinear",
+          "points": [
+            {
+              "point": {
+                "calendar": "TARGET",
+                "float_index": {
+                  "id": "EURIBOR_6M",
+                },
+                "fwd_start": {
+                  "n": 0,
+                  "unit": "Days",
+                },
+                "rate": 0.025,
+                "spread": 0,
+                "sw_fixed_leg_convention": "ModifiedFollowing",
+                "sw_fixed_leg_day_counter": "Thirty360",
+                "sw_fixed_leg_frequency": "Annual",
+                "sw_floating_leg_index": "EURIBOR_6M",
+                "tenor": {
+                  "n": 2,
+                  "unit": "Years",
+                },
+              },
+              "type": "SwapHelper",
+            },
+            {
+              "point": {
+                "calendar": "TARGET",
+                "float_index": {
+                  "id": "EURIBOR_6M",
+                },
+                "fwd_start": {
+                  "n": 0,
+                  "unit": "Days",
+                },
+                "rate": 0.028,
+                "spread": 0,
+                "sw_fixed_leg_convention": "ModifiedFollowing",
+                "sw_fixed_leg_day_counter": "Thirty360",
+                "sw_fixed_leg_frequency": "Annual",
+                "sw_floating_leg_index": "EURIBOR_6M",
+                "tenor": {
+                  "n": 10,
+                  "unit": "Years",
+                },
+              },
+              "type": "SwapHelper",
+            },
+            {
+              "point": {
+                "calendar": "TARGET",
+                "float_index": {
+                  "id": "EURIBOR_6M",
+                },
+                "fwd_start": {
+                  "n": 0,
+                  "unit": "Days",
+                },
+                "rate": 0.03,
+                "spread": 0,
+                "sw_fixed_leg_convention": "ModifiedFollowing",
+                "sw_fixed_leg_day_counter": "Thirty360",
+                "sw_fixed_leg_frequency": "Annual",
+                "sw_floating_leg_index": "EURIBOR_6M",
+                "tenor": {
+                  "n": 30,
+                  "unit": "Years",
+                },
+              },
+              "type": "SwapHelper",
+            },
+          ],
+          "reference_date": "2025-01-15",
+        },
+        {
+          "bootstrap_trait": "Discount",
+          "day_counter": "Actual365Fixed",
+          "id": "eur_fwd_6m",
+          "interpolator": "LogLinear",
+          "points": [
+            {
+              "point": {
+                "calendar": "TARGET",
+                "float_index": {
+                  "id": "EURIBOR_6M",
+                },
+                "fwd_start": {
+                  "n": 0,
+                  "unit": "Days",
+                },
+                "rate": 0.027,
+                "spread": 0,
+                "sw_fixed_leg_convention": "ModifiedFollowing",
+                "sw_fixed_leg_day_counter": "Thirty360",
+                "sw_fixed_leg_frequency": "Annual",
+                "sw_floating_leg_index": "EURIBOR_6M",
+                "tenor": {
+                  "n": 2,
+                  "unit": "Years",
+                },
+              },
+              "type": "SwapHelper",
+            },
+            {
+              "point": {
+                "calendar": "TARGET",
+                "float_index": {
+                  "id": "EURIBOR_6M",
+                },
+                "fwd_start": {
+                  "n": 0,
+                  "unit": "Days",
+                },
+                "rate": 0.03,
+                "spread": 0,
+                "sw_fixed_leg_convention": "ModifiedFollowing",
+                "sw_fixed_leg_day_counter": "Thirty360",
+                "sw_fixed_leg_frequency": "Annual",
+                "sw_floating_leg_index": "EURIBOR_6M",
+                "tenor": {
+                  "n": 10,
+                  "unit": "Years",
+                },
+              },
+              "type": "SwapHelper",
+            },
+            {
+              "point": {
+                "calendar": "TARGET",
+                "float_index": {
+                  "id": "EURIBOR_6M",
+                },
+                "fwd_start": {
+                  "n": 0,
+                  "unit": "Days",
+                },
+                "rate": 0.032,
+                "spread": 0,
+                "sw_fixed_leg_convention": "ModifiedFollowing",
+                "sw_fixed_leg_day_counter": "Thirty360",
+                "sw_fixed_leg_frequency": "Annual",
+                "sw_floating_leg_index": "EURIBOR_6M",
+                "tenor": {
+                  "n": 30,
+                  "unit": "Years",
+                },
+              },
+              "type": "SwapHelper",
+            },
+          ],
+          "reference_date": "2025-01-15",
+        },
+      ],
+      "indices": [
+        {
+          "business_day_convention": "ModifiedFollowing",
+          "calendar": "TARGET",
+          "currency": "EUR",
+          "day_counter": "Actual360",
+          "end_of_month": false,
+          "fixing_days": 2,
+          "id": "EURIBOR_6M",
+          "index_type": "Ibor",
+          "name": "Euribor",
+          "tenor": {
+            "n": 6,
+            "unit": "Months",
+          },
+        },
+      ],
+      "swap_indices": [
+        {
+          "business_day_convention": "ModifiedFollowing",
+          "calendar": "TARGET",
+          "end_of_month": false,
+          "fixed_leg": {
+            "fixed_bdc": "ModifiedFollowing",
+            "fixed_calendar": "TARGET",
+            "fixed_date_rule": "Forward",
+            "fixed_day_counter": "Thirty360",
+            "fixed_eom": false,
+            "fixed_frequency": "Annual",
+            "fixed_term_bdc": "ModifiedFollowing",
+          },
+          "float_index_id": "EURIBOR_6M",
+          "float_leg": {
+            "float_bdc": "ModifiedFollowing",
+            "float_calendar": "TARGET",
+            "float_date_rule": "Forward",
+            "float_eom": false,
+            "float_tenor": {
+              "n": 6,
+              "unit": "Months",
+            },
+            "float_term_bdc": "ModifiedFollowing",
+          },
+          "id": "EUR_SWAP_6M",
+          "kind": "IborSwapIndex",
+          "spot_days": 2,
+        },
+      ],
+      "vol_surfaces": [
+        {
+          "id": "swpt_sabr_cal",
+          "payload": {
+            "payload": {
+              "base": {
+                "business_day_convention": "ModifiedFollowing",
+                "calendar": "TARGET",
+                "constant_vol": 0.01,
+                "day_counter": "Actual365Fixed",
+                "reference_date": "2025-01-15",
+                "shape": "SabrCalibrate",
+                "volatility_type": "Lognormal",
+              },
+              "beta_fixed": true,
+              "beta_value": 0.5,
+              "expiries": [
+                {
+                  "n": 1,
+                  "unit": "Years",
+                },
+              ],
+              "strikes": [
+                -0.005,
+                0,
+                0.005,
+              ],
+              "tenors": [
+                {
+                  "n": 5,
+                  "unit": "Years",
+                },
+              ],
+              "vols": {
+                "n_1": 1,
+                "n_2": 1,
+                "n_3": 3,
+                "values": [
+                  0.34,
+                  0.3,
+                  0.29,
+                ],
+              },
+            },
+            "payload_type": "SwaptionSabrCalibrateSpec",
+            "swap_index_id": "EUR_SWAP_6M",
+          },
+          "payload_type": "SwaptionVolSpec",
+        },
+      ],
+    },
+    "queries": [
+      {
+        "discounting_curve_id": "eur_disc",
+        "expiry_grid": {
+          "grid": {
+            "business_day_convention": "ModifiedFollowing",
+            "calendar": "TARGET",
+            "tenors": [
+              {
+                "n": 1,
+                "unit": "Months",
+              },
+              {
+                "n": 3,
+                "unit": "Months",
+              },
+              {
+                "n": 6,
+                "unit": "Months",
+              },
+              {
+                "n": 1,
+                "unit": "Years",
+              },
+              {
+                "n": 2,
+                "unit": "Years",
+              },
+              {
+                "n": 3,
+                "unit": "Years",
+              },
+              {
+                "n": 5,
+                "unit": "Years",
+              },
+              {
+                "n": 7,
+                "unit": "Years",
+              },
+            ],
+          },
+          "grid_type": "TenorGrid",
+        },
+        "forwarding_curve_id": "eur_fwd_6m",
+        "options": {
+          "allow_extrapolation": true,
+          "max_points": 10000,
+        },
+        "output_mode": "Cube",
+        "strike_grid": {
+          "axis": "AbsoluteStrike",
+          "strikes": [
+            -0.02,
+            -0.015,
+            -0.01,
+            -0.0075,
+            -0.005,
+            -0.0025,
+            0,
+            0.0025,
+            0.005,
+            0.0075,
+            0.01,
+            0.015,
+            0.02,
+          ],
+        },
+        "surface_type": "Swaption",
+        "swap_index_id": "EUR_SWAP_6M",
+        "tenor_grid": {
+          "grid": {
+            "tenors": [
+              {
+                "n": 1,
+                "unit": "Years",
+              },
+              {
+                "n": 2,
+                "unit": "Years",
+              },
+              {
+                "n": 3,
+                "unit": "Years",
+              },
+              {
+                "n": 5,
+                "unit": "Years",
+              },
+              {
+                "n": 7,
+                "unit": "Years",
+              },
+              {
+                "n": 10,
+                "unit": "Years",
+              },
+              {
+                "n": 15,
+                "unit": "Years",
+              },
+              {
+                "n": 20,
+                "unit": "Years",
+              },
+            ],
+          },
+          "grid_type": "TenorGrid",
+        },
+        "vol_id": "swpt_sabr_cal",
+      },
+    ],
+  },
+]
+`;
+
+exports[`VolWorkbench request snapshots > auto-sample on open: sabrParams 1`] = `
+[
+  {
+    "pricing": {
+      "as_of_date": "2025-01-15",
+      "curves": [
+        {
+          "bootstrap_trait": "Discount",
+          "day_counter": "Actual365Fixed",
+          "id": "eur_disc",
+          "interpolator": "LogLinear",
+          "points": [
+            {
+              "point": {
+                "calendar": "TARGET",
+                "float_index": {
+                  "id": "EURIBOR_6M",
+                },
+                "fwd_start": {
+                  "n": 0,
+                  "unit": "Days",
+                },
+                "rate": 0.025,
+                "spread": 0,
+                "sw_fixed_leg_convention": "ModifiedFollowing",
+                "sw_fixed_leg_day_counter": "Thirty360",
+                "sw_fixed_leg_frequency": "Annual",
+                "sw_floating_leg_index": "EURIBOR_6M",
+                "tenor": {
+                  "n": 2,
+                  "unit": "Years",
+                },
+              },
+              "type": "SwapHelper",
+            },
+            {
+              "point": {
+                "calendar": "TARGET",
+                "float_index": {
+                  "id": "EURIBOR_6M",
+                },
+                "fwd_start": {
+                  "n": 0,
+                  "unit": "Days",
+                },
+                "rate": 0.028,
+                "spread": 0,
+                "sw_fixed_leg_convention": "ModifiedFollowing",
+                "sw_fixed_leg_day_counter": "Thirty360",
+                "sw_fixed_leg_frequency": "Annual",
+                "sw_floating_leg_index": "EURIBOR_6M",
+                "tenor": {
+                  "n": 10,
+                  "unit": "Years",
+                },
+              },
+              "type": "SwapHelper",
+            },
+            {
+              "point": {
+                "calendar": "TARGET",
+                "float_index": {
+                  "id": "EURIBOR_6M",
+                },
+                "fwd_start": {
+                  "n": 0,
+                  "unit": "Days",
+                },
+                "rate": 0.03,
+                "spread": 0,
+                "sw_fixed_leg_convention": "ModifiedFollowing",
+                "sw_fixed_leg_day_counter": "Thirty360",
+                "sw_fixed_leg_frequency": "Annual",
+                "sw_floating_leg_index": "EURIBOR_6M",
+                "tenor": {
+                  "n": 30,
+                  "unit": "Years",
+                },
+              },
+              "type": "SwapHelper",
+            },
+          ],
+          "reference_date": "2025-01-15",
+        },
+        {
+          "bootstrap_trait": "Discount",
+          "day_counter": "Actual365Fixed",
+          "id": "eur_fwd_6m",
+          "interpolator": "LogLinear",
+          "points": [
+            {
+              "point": {
+                "calendar": "TARGET",
+                "float_index": {
+                  "id": "EURIBOR_6M",
+                },
+                "fwd_start": {
+                  "n": 0,
+                  "unit": "Days",
+                },
+                "rate": 0.027,
+                "spread": 0,
+                "sw_fixed_leg_convention": "ModifiedFollowing",
+                "sw_fixed_leg_day_counter": "Thirty360",
+                "sw_fixed_leg_frequency": "Annual",
+                "sw_floating_leg_index": "EURIBOR_6M",
+                "tenor": {
+                  "n": 2,
+                  "unit": "Years",
+                },
+              },
+              "type": "SwapHelper",
+            },
+            {
+              "point": {
+                "calendar": "TARGET",
+                "float_index": {
+                  "id": "EURIBOR_6M",
+                },
+                "fwd_start": {
+                  "n": 0,
+                  "unit": "Days",
+                },
+                "rate": 0.03,
+                "spread": 0,
+                "sw_fixed_leg_convention": "ModifiedFollowing",
+                "sw_fixed_leg_day_counter": "Thirty360",
+                "sw_fixed_leg_frequency": "Annual",
+                "sw_floating_leg_index": "EURIBOR_6M",
+                "tenor": {
+                  "n": 10,
+                  "unit": "Years",
+                },
+              },
+              "type": "SwapHelper",
+            },
+            {
+              "point": {
+                "calendar": "TARGET",
+                "float_index": {
+                  "id": "EURIBOR_6M",
+                },
+                "fwd_start": {
+                  "n": 0,
+                  "unit": "Days",
+                },
+                "rate": 0.032,
+                "spread": 0,
+                "sw_fixed_leg_convention": "ModifiedFollowing",
+                "sw_fixed_leg_day_counter": "Thirty360",
+                "sw_fixed_leg_frequency": "Annual",
+                "sw_floating_leg_index": "EURIBOR_6M",
+                "tenor": {
+                  "n": 30,
+                  "unit": "Years",
+                },
+              },
+              "type": "SwapHelper",
+            },
+          ],
+          "reference_date": "2025-01-15",
+        },
+      ],
+      "indices": [
+        {
+          "business_day_convention": "ModifiedFollowing",
+          "calendar": "TARGET",
+          "currency": "EUR",
+          "day_counter": "Actual360",
+          "end_of_month": false,
+          "fixing_days": 2,
+          "id": "EURIBOR_6M",
+          "index_type": "Ibor",
+          "name": "Euribor",
+          "tenor": {
+            "n": 6,
+            "unit": "Months",
+          },
+        },
+      ],
+      "swap_indices": [
+        {
+          "business_day_convention": "ModifiedFollowing",
+          "calendar": "TARGET",
+          "end_of_month": false,
+          "fixed_leg": {
+            "fixed_bdc": "ModifiedFollowing",
+            "fixed_calendar": "TARGET",
+            "fixed_date_rule": "Forward",
+            "fixed_day_counter": "Thirty360",
+            "fixed_eom": false,
+            "fixed_frequency": "Annual",
+            "fixed_term_bdc": "ModifiedFollowing",
+          },
+          "float_index_id": "EURIBOR_6M",
+          "float_leg": {
+            "float_bdc": "ModifiedFollowing",
+            "float_calendar": "TARGET",
+            "float_date_rule": "Forward",
+            "float_eom": false,
+            "float_tenor": {
+              "n": 6,
+              "unit": "Months",
+            },
+            "float_term_bdc": "ModifiedFollowing",
+          },
+          "id": "EUR_SWAP_6M",
+          "kind": "IborSwapIndex",
+          "spot_days": 2,
+        },
+      ],
+      "vol_surfaces": [
+        {
+          "id": "swpt_sabr",
+          "payload": {
+            "payload": {
+              "alpha": {
+                "n_cols": 1,
+                "n_rows": 2,
+                "values": [
+                  0.04,
+                  0.035,
+                ],
+              },
+              "base": {
+                "business_day_convention": "ModifiedFollowing",
+                "calendar": "TARGET",
+                "constant_vol": 0.01,
+                "day_counter": "Actual365Fixed",
+                "reference_date": "2025-01-15",
+                "shape": "SabrParams",
+                "volatility_type": "Lognormal",
+              },
+              "beta": {
+                "n_cols": 1,
+                "n_rows": 2,
+                "values": [
+                  0.5,
+                  0.5,
+                ],
+              },
+              "expiries": [
+                {
+                  "n": 1,
+                  "unit": "Years",
+                },
+                {
+                  "n": 5,
+                  "unit": "Years",
+                },
+              ],
+              "nu": {
+                "n_cols": 1,
+                "n_rows": 2,
+                "values": [
+                  0.45,
+                  0.4,
+                ],
+              },
+              "rho": {
+                "n_cols": 1,
+                "n_rows": 2,
+                "values": [
+                  -0.3,
+                  -0.25,
+                ],
+              },
+              "tenors": [
+                {
+                  "n": 5,
+                  "unit": "Years",
+                },
+              ],
+            },
+            "payload_type": "SwaptionSabrParamsSpec",
+            "swap_index_id": "EUR_SWAP_6M",
+          },
+          "payload_type": "SwaptionVolSpec",
+        },
+      ],
+    },
+    "queries": [
+      {
+        "discounting_curve_id": "eur_disc",
+        "expiry_grid": {
+          "grid": {
+            "business_day_convention": "ModifiedFollowing",
+            "calendar": "TARGET",
+            "tenors": [
+              {
+                "n": 1,
+                "unit": "Months",
+              },
+              {
+                "n": 3,
+                "unit": "Months",
+              },
+              {
+                "n": 6,
+                "unit": "Months",
+              },
+              {
+                "n": 1,
+                "unit": "Years",
+              },
+              {
+                "n": 2,
+                "unit": "Years",
+              },
+              {
+                "n": 3,
+                "unit": "Years",
+              },
+              {
+                "n": 5,
+                "unit": "Years",
+              },
+              {
+                "n": 7,
+                "unit": "Years",
+              },
+            ],
+          },
+          "grid_type": "TenorGrid",
+        },
+        "forwarding_curve_id": "eur_fwd_6m",
+        "options": {
+          "allow_extrapolation": true,
+          "max_points": 10000,
+        },
+        "output_mode": "Cube",
+        "strike_grid": {
+          "axis": "AbsoluteStrike",
+          "strikes": [
+            -0.02,
+            -0.015,
+            -0.01,
+            -0.0075,
+            -0.005,
+            -0.0025,
+            0,
+            0.0025,
+            0.005,
+            0.0075,
+            0.01,
+            0.015,
+            0.02,
+          ],
+        },
+        "surface_type": "Swaption",
+        "swap_index_id": "EUR_SWAP_6M",
+        "tenor_grid": {
+          "grid": {
+            "tenors": [
+              {
+                "n": 1,
+                "unit": "Years",
+              },
+              {
+                "n": 2,
+                "unit": "Years",
+              },
+              {
+                "n": 3,
+                "unit": "Years",
+              },
+              {
+                "n": 5,
+                "unit": "Years",
+              },
+              {
+                "n": 7,
+                "unit": "Years",
+              },
+              {
+                "n": 10,
+                "unit": "Years",
+              },
+              {
+                "n": 15,
+                "unit": "Years",
+              },
+              {
+                "n": 20,
+                "unit": "Years",
+              },
+            ],
+          },
+          "grid_type": "TenorGrid",
+        },
+        "vol_id": "swpt_sabr",
+      },
+    ],
+  },
+]
+`;
+
+exports[`VolWorkbench request snapshots > explicit Sample after switching to the Fast preset (ATM matrix) 1`] = `
+{
+  "pricing": {
+    "as_of_date": "2025-01-15",
+    "curves": [
+      {
+        "bootstrap_trait": "Discount",
+        "day_counter": "Actual365Fixed",
+        "id": "eur_disc",
+        "interpolator": "LogLinear",
+        "points": [
+          {
+            "point": {
+              "calendar": "TARGET",
+              "float_index": {
+                "id": "EURIBOR_6M",
+              },
+              "fwd_start": {
+                "n": 0,
+                "unit": "Days",
+              },
+              "rate": 0.025,
+              "spread": 0,
+              "sw_fixed_leg_convention": "ModifiedFollowing",
+              "sw_fixed_leg_day_counter": "Thirty360",
+              "sw_fixed_leg_frequency": "Annual",
+              "sw_floating_leg_index": "EURIBOR_6M",
+              "tenor": {
+                "n": 2,
+                "unit": "Years",
+              },
+            },
+            "type": "SwapHelper",
+          },
+          {
+            "point": {
+              "calendar": "TARGET",
+              "float_index": {
+                "id": "EURIBOR_6M",
+              },
+              "fwd_start": {
+                "n": 0,
+                "unit": "Days",
+              },
+              "rate": 0.028,
+              "spread": 0,
+              "sw_fixed_leg_convention": "ModifiedFollowing",
+              "sw_fixed_leg_day_counter": "Thirty360",
+              "sw_fixed_leg_frequency": "Annual",
+              "sw_floating_leg_index": "EURIBOR_6M",
+              "tenor": {
+                "n": 10,
+                "unit": "Years",
+              },
+            },
+            "type": "SwapHelper",
+          },
+          {
+            "point": {
+              "calendar": "TARGET",
+              "float_index": {
+                "id": "EURIBOR_6M",
+              },
+              "fwd_start": {
+                "n": 0,
+                "unit": "Days",
+              },
+              "rate": 0.03,
+              "spread": 0,
+              "sw_fixed_leg_convention": "ModifiedFollowing",
+              "sw_fixed_leg_day_counter": "Thirty360",
+              "sw_fixed_leg_frequency": "Annual",
+              "sw_floating_leg_index": "EURIBOR_6M",
+              "tenor": {
+                "n": 30,
+                "unit": "Years",
+              },
+            },
+            "type": "SwapHelper",
+          },
+        ],
+        "reference_date": "2025-01-15",
+      },
+      {
+        "bootstrap_trait": "Discount",
+        "day_counter": "Actual365Fixed",
+        "id": "eur_fwd_6m",
+        "interpolator": "LogLinear",
+        "points": [
+          {
+            "point": {
+              "calendar": "TARGET",
+              "float_index": {
+                "id": "EURIBOR_6M",
+              },
+              "fwd_start": {
+                "n": 0,
+                "unit": "Days",
+              },
+              "rate": 0.027,
+              "spread": 0,
+              "sw_fixed_leg_convention": "ModifiedFollowing",
+              "sw_fixed_leg_day_counter": "Thirty360",
+              "sw_fixed_leg_frequency": "Annual",
+              "sw_floating_leg_index": "EURIBOR_6M",
+              "tenor": {
+                "n": 2,
+                "unit": "Years",
+              },
+            },
+            "type": "SwapHelper",
+          },
+          {
+            "point": {
+              "calendar": "TARGET",
+              "float_index": {
+                "id": "EURIBOR_6M",
+              },
+              "fwd_start": {
+                "n": 0,
+                "unit": "Days",
+              },
+              "rate": 0.03,
+              "spread": 0,
+              "sw_fixed_leg_convention": "ModifiedFollowing",
+              "sw_fixed_leg_day_counter": "Thirty360",
+              "sw_fixed_leg_frequency": "Annual",
+              "sw_floating_leg_index": "EURIBOR_6M",
+              "tenor": {
+                "n": 10,
+                "unit": "Years",
+              },
+            },
+            "type": "SwapHelper",
+          },
+          {
+            "point": {
+              "calendar": "TARGET",
+              "float_index": {
+                "id": "EURIBOR_6M",
+              },
+              "fwd_start": {
+                "n": 0,
+                "unit": "Days",
+              },
+              "rate": 0.032,
+              "spread": 0,
+              "sw_fixed_leg_convention": "ModifiedFollowing",
+              "sw_fixed_leg_day_counter": "Thirty360",
+              "sw_fixed_leg_frequency": "Annual",
+              "sw_floating_leg_index": "EURIBOR_6M",
+              "tenor": {
+                "n": 30,
+                "unit": "Years",
+              },
+            },
+            "type": "SwapHelper",
+          },
+        ],
+        "reference_date": "2025-01-15",
+      },
+    ],
+    "indices": [
+      {
+        "business_day_convention": "ModifiedFollowing",
+        "calendar": "TARGET",
+        "currency": "EUR",
+        "day_counter": "Actual360",
+        "end_of_month": false,
+        "fixing_days": 2,
+        "id": "EURIBOR_6M",
+        "index_type": "Ibor",
+        "name": "Euribor",
+        "tenor": {
+          "n": 6,
+          "unit": "Months",
+        },
+      },
+    ],
+    "swap_indices": [
+      {
+        "business_day_convention": "ModifiedFollowing",
+        "calendar": "TARGET",
+        "end_of_month": false,
+        "fixed_leg": {
+          "fixed_bdc": "ModifiedFollowing",
+          "fixed_calendar": "TARGET",
+          "fixed_date_rule": "Forward",
+          "fixed_day_counter": "Thirty360",
+          "fixed_eom": false,
+          "fixed_frequency": "Annual",
+          "fixed_term_bdc": "ModifiedFollowing",
+        },
+        "float_index_id": "EURIBOR_6M",
+        "float_leg": {
+          "float_bdc": "ModifiedFollowing",
+          "float_calendar": "TARGET",
+          "float_date_rule": "Forward",
+          "float_eom": false,
+          "float_tenor": {
+            "n": 6,
+            "unit": "Months",
+          },
+          "float_term_bdc": "ModifiedFollowing",
+        },
+        "id": "EUR_SWAP_6M",
+        "kind": "IborSwapIndex",
+        "spot_days": 2,
+      },
+    ],
+    "vol_surfaces": [
+      {
+        "id": "swpt_atm",
+        "payload": {
+          "payload": {
+            "base": {
+              "business_day_convention": "ModifiedFollowing",
+              "calendar": "TARGET",
+              "constant_vol": 0.01,
+              "day_counter": "Actual365Fixed",
+              "reference_date": "2025-01-15",
+              "shape": "AtmMatrix2D",
+              "volatility_type": "Normal",
+            },
+            "expiries": [
+              {
+                "n": 1,
+                "unit": "Years",
+              },
+              {
+                "n": 5,
+                "unit": "Years",
+              },
+            ],
+            "tenors": [
+              {
+                "n": 2,
+                "unit": "Years",
+              },
+              {
+                "n": 10,
+                "unit": "Years",
+              },
+            ],
+            "vols": {
+              "n_cols": 2,
+              "n_rows": 2,
+              "quote_ids": [
+                "",
+                "",
+                "",
+                "EUR.SWPT.VOL.5Y10Y",
+              ],
+              "values": [
+                0.0081,
+                0.0079,
+                0.0077,
+                null,
+              ],
+            },
+          },
+          "payload_type": "SwaptionVolAtmMatrixSpec",
+          "swap_index_id": "EUR_SWAP_6M",
+        },
+        "payload_type": "SwaptionVolSpec",
+      },
+    ],
+  },
+  "queries": [
+    {
+      "expiry_grid": {
+        "grid": {
+          "business_day_convention": "ModifiedFollowing",
+          "calendar": "TARGET",
+          "tenors": [
+            {
+              "n": 1,
+              "unit": "Months",
+            },
+            {
+              "n": 6,
+              "unit": "Months",
+            },
+            {
+              "n": 1,
+              "unit": "Years",
+            },
+            {
+              "n": 2,
+              "unit": "Years",
+            },
+            {
+              "n": 5,
+              "unit": "Years",
+            },
+          ],
+        },
+        "grid_type": "TenorGrid",
+      },
+      "options": {
+        "allow_extrapolation": true,
+        "max_points": 1500,
+      },
+      "output_mode": "Cube",
+      "strike_grid": {
+        "axis": "AbsoluteStrike",
+        "strikes": [
+          -0.01,
+          -0.005,
+          0,
+          0.005,
+          0.01,
+        ],
+      },
+      "surface_type": "Swaption",
+      "swap_index_id": "EUR_SWAP_6M",
+      "tenor_grid": {
+        "grid": {
+          "tenors": [
+            {
+              "n": 1,
+              "unit": "Years",
+            },
+            {
+              "n": 3,
+              "unit": "Years",
+            },
+            {
+              "n": 5,
+              "unit": "Years",
+            },
+            {
+              "n": 10,
+              "unit": "Years",
+            },
+            {
+              "n": 20,
+              "unit": "Years",
+            },
+          ],
+        },
+        "grid_type": "TenorGrid",
+      },
+      "vol_id": "swpt_atm",
+    },
+  ],
+}
+`;
+
+exports[`VolWorkbench request snapshots > new draft surface auto-samples the draft 1`] = `
+[
+  {
+    "pricing": {
+      "as_of_date": "2025-01-15",
+      "curves": [
+        {
+          "bootstrap_trait": "Discount",
+          "day_counter": "Actual365Fixed",
+          "id": "eur_disc",
+          "interpolator": "LogLinear",
+          "points": [
+            {
+              "point": {
+                "calendar": "TARGET",
+                "float_index": {
+                  "id": "EURIBOR_6M",
+                },
+                "fwd_start": {
+                  "n": 0,
+                  "unit": "Days",
+                },
+                "rate": 0.025,
+                "spread": 0,
+                "sw_fixed_leg_convention": "ModifiedFollowing",
+                "sw_fixed_leg_day_counter": "Thirty360",
+                "sw_fixed_leg_frequency": "Annual",
+                "sw_floating_leg_index": "EURIBOR_6M",
+                "tenor": {
+                  "n": 2,
+                  "unit": "Years",
+                },
+              },
+              "type": "SwapHelper",
+            },
+            {
+              "point": {
+                "calendar": "TARGET",
+                "float_index": {
+                  "id": "EURIBOR_6M",
+                },
+                "fwd_start": {
+                  "n": 0,
+                  "unit": "Days",
+                },
+                "rate": 0.028,
+                "spread": 0,
+                "sw_fixed_leg_convention": "ModifiedFollowing",
+                "sw_fixed_leg_day_counter": "Thirty360",
+                "sw_fixed_leg_frequency": "Annual",
+                "sw_floating_leg_index": "EURIBOR_6M",
+                "tenor": {
+                  "n": 10,
+                  "unit": "Years",
+                },
+              },
+              "type": "SwapHelper",
+            },
+            {
+              "point": {
+                "calendar": "TARGET",
+                "float_index": {
+                  "id": "EURIBOR_6M",
+                },
+                "fwd_start": {
+                  "n": 0,
+                  "unit": "Days",
+                },
+                "rate": 0.03,
+                "spread": 0,
+                "sw_fixed_leg_convention": "ModifiedFollowing",
+                "sw_fixed_leg_day_counter": "Thirty360",
+                "sw_fixed_leg_frequency": "Annual",
+                "sw_floating_leg_index": "EURIBOR_6M",
+                "tenor": {
+                  "n": 30,
+                  "unit": "Years",
+                },
+              },
+              "type": "SwapHelper",
+            },
+          ],
+          "reference_date": "2025-01-15",
+        },
+        {
+          "bootstrap_trait": "Discount",
+          "day_counter": "Actual365Fixed",
+          "id": "eur_fwd_6m",
+          "interpolator": "LogLinear",
+          "points": [
+            {
+              "point": {
+                "calendar": "TARGET",
+                "float_index": {
+                  "id": "EURIBOR_6M",
+                },
+                "fwd_start": {
+                  "n": 0,
+                  "unit": "Days",
+                },
+                "rate": 0.027,
+                "spread": 0,
+                "sw_fixed_leg_convention": "ModifiedFollowing",
+                "sw_fixed_leg_day_counter": "Thirty360",
+                "sw_fixed_leg_frequency": "Annual",
+                "sw_floating_leg_index": "EURIBOR_6M",
+                "tenor": {
+                  "n": 2,
+                  "unit": "Years",
+                },
+              },
+              "type": "SwapHelper",
+            },
+            {
+              "point": {
+                "calendar": "TARGET",
+                "float_index": {
+                  "id": "EURIBOR_6M",
+                },
+                "fwd_start": {
+                  "n": 0,
+                  "unit": "Days",
+                },
+                "rate": 0.03,
+                "spread": 0,
+                "sw_fixed_leg_convention": "ModifiedFollowing",
+                "sw_fixed_leg_day_counter": "Thirty360",
+                "sw_fixed_leg_frequency": "Annual",
+                "sw_floating_leg_index": "EURIBOR_6M",
+                "tenor": {
+                  "n": 10,
+                  "unit": "Years",
+                },
+              },
+              "type": "SwapHelper",
+            },
+            {
+              "point": {
+                "calendar": "TARGET",
+                "float_index": {
+                  "id": "EURIBOR_6M",
+                },
+                "fwd_start": {
+                  "n": 0,
+                  "unit": "Days",
+                },
+                "rate": 0.032,
+                "spread": 0,
+                "sw_fixed_leg_convention": "ModifiedFollowing",
+                "sw_fixed_leg_day_counter": "Thirty360",
+                "sw_fixed_leg_frequency": "Annual",
+                "sw_floating_leg_index": "EURIBOR_6M",
+                "tenor": {
+                  "n": 30,
+                  "unit": "Years",
+                },
+              },
+              "type": "SwapHelper",
+            },
+          ],
+          "reference_date": "2025-01-15",
+        },
+      ],
+      "indices": [
+        {
+          "business_day_convention": "ModifiedFollowing",
+          "calendar": "TARGET",
+          "currency": "EUR",
+          "day_counter": "Actual360",
+          "end_of_month": false,
+          "fixing_days": 2,
+          "id": "EURIBOR_6M",
+          "index_type": "Ibor",
+          "name": "Euribor",
+          "tenor": {
+            "n": 6,
+            "unit": "Months",
+          },
+        },
+      ],
+      "swap_indices": [
+        {
+          "business_day_convention": "ModifiedFollowing",
+          "calendar": "TARGET",
+          "end_of_month": false,
+          "fixed_leg": {
+            "fixed_bdc": "ModifiedFollowing",
+            "fixed_calendar": "TARGET",
+            "fixed_date_rule": "Forward",
+            "fixed_day_counter": "Thirty360",
+            "fixed_eom": false,
+            "fixed_frequency": "Annual",
+            "fixed_term_bdc": "ModifiedFollowing",
+          },
+          "float_index_id": "EURIBOR_6M",
+          "float_leg": {
+            "float_bdc": "ModifiedFollowing",
+            "float_calendar": "TARGET",
+            "float_date_rule": "Forward",
+            "float_eom": false,
+            "float_tenor": {
+              "n": 6,
+              "unit": "Months",
+            },
+            "float_term_bdc": "ModifiedFollowing",
+          },
+          "id": "EUR_SWAP_6M",
+          "kind": "IborSwapIndex",
+          "spot_days": 2,
+        },
+      ],
+      "vol_surfaces": [
+        {
+          "id": "draft",
+          "payload": {
+            "payload": {
+              "base": {
+                "business_day_convention": "ModifiedFollowing",
+                "calendar": "TARGET",
+                "constant_vol": 0.01,
+                "day_counter": "Actual365Fixed",
+                "reference_date": "2025-01-15",
+                "shape": "Constant",
+                "volatility_type": "Normal",
+              },
+            },
+            "payload_type": "SwaptionVolConstantSpec",
+            "swap_index_id": "EUR_SWAP_6M",
+          },
+          "payload_type": "SwaptionVolSpec",
+        },
+      ],
+    },
+    "queries": [
+      {
+        "expiry_grid": {
+          "grid": {
+            "business_day_convention": "ModifiedFollowing",
+            "calendar": "TARGET",
+            "tenors": [
+              {
+                "n": 1,
+                "unit": "Months",
+              },
+              {
+                "n": 3,
+                "unit": "Months",
+              },
+              {
+                "n": 6,
+                "unit": "Months",
+              },
+              {
+                "n": 1,
+                "unit": "Years",
+              },
+              {
+                "n": 2,
+                "unit": "Years",
+              },
+              {
+                "n": 3,
+                "unit": "Years",
+              },
+              {
+                "n": 5,
+                "unit": "Years",
+              },
+              {
+                "n": 7,
+                "unit": "Years",
+              },
+            ],
+          },
+          "grid_type": "TenorGrid",
+        },
+        "options": {
+          "allow_extrapolation": true,
+          "max_points": 10000,
+        },
+        "output_mode": "Cube",
+        "strike_grid": {
+          "axis": "AbsoluteStrike",
+          "strikes": [
+            -0.02,
+            -0.015,
+            -0.01,
+            -0.0075,
+            -0.005,
+            -0.0025,
+            0,
+            0.0025,
+            0.005,
+            0.0075,
+            0.01,
+            0.015,
+            0.02,
+          ],
+        },
+        "surface_type": "Swaption",
+        "swap_index_id": "EUR_SWAP_6M",
+        "tenor_grid": {
+          "grid": {
+            "tenors": [
+              {
+                "n": 1,
+                "unit": "Years",
+              },
+              {
+                "n": 2,
+                "unit": "Years",
+              },
+              {
+                "n": 3,
+                "unit": "Years",
+              },
+              {
+                "n": 5,
+                "unit": "Years",
+              },
+              {
+                "n": 7,
+                "unit": "Years",
+              },
+              {
+                "n": 10,
+                "unit": "Years",
+              },
+              {
+                "n": 15,
+                "unit": "Years",
+              },
+              {
+                "n": 20,
+                "unit": "Years",
+              },
+            ],
+          },
+          "grid_type": "TenorGrid",
+        },
+        "vol_id": "draft",
+      },
+    ],
+  },
+]
+`;

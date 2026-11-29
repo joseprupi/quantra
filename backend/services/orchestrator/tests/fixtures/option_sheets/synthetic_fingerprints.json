@@ -1,0 +1,40 @@
+{
+  "_note": "sha256 of generator.catalogue_sheet(name) (sheet text, truth text) of each catalogue synthetic sheet (observation_parameters, flat profile rates, as of 2025-06-16, QuantLib 1.41), with its line / expiry / quoted-side counts. Regenerate only for an intended generator change.",
+  "sheets": {
+    "synthetic_index_a_calm": {
+      "sheet_sha256": "18daac48dcfaead82f1aebfe8837f16073c691cf201ca90d31195a5407f0128a",
+      "truth_sha256": "1621d5d290766e02e07ef72ef964438c547a724fc7d19b18c31ffe535028cf84",
+      "lines": 13773,
+      "expiries": 78,
+      "quoted_sides": 27393
+    },
+    "synthetic_index_a_stressed": {
+      "sheet_sha256": "7ff78a80f8e87129455f26f7a6416fd6ae1c47fd4a6fb74a64903daeee6a43fe",
+      "truth_sha256": "33bc9d4066364ef93434e5968d458ddf50098e208c8dc4e3a9d461fbac7095b8",
+      "lines": 13773,
+      "expiries": 78,
+      "quoted_sides": 27411
+    },
+    "synthetic_index_b": {
+      "sheet_sha256": "af7a4699ff4e52c65160ade84936568aab96f72c138af6452e06b14d338f8734",
+      "truth_sha256": "b30429f3955d014fbdf8fde1ded42e57351265aa5cce2973a53dbd9696cf997b",
+      "lines": 7968,
+      "expiries": 43,
+      "quoted_sides": 15788
+    },
+    "synthetic_index_c": {
+      "sheet_sha256": "aa4564fccca78d22e503926af4334700b7f0398d5525ff822bab04a059f95b79",
+      "truth_sha256": "17ec2825cd7a886e3c50db67afd3ed3e64452595e7af9205e3605c810f90b33b",
+      "lines": 4680,
+      "expiries": 39,
+      "quoted_sides": 9298
+    },
+    "synthetic_broken": {
+      "sheet_sha256": "30407a45b462205cd390543317d5a7f789e7994aa37a1efac6fe249588561adc",
+      "truth_sha256": "04b070a8c7eb02a0d61f9c4ea9a099a919dabe43965c577060fcae9af63a7521",
+      "lines": 13773,
+      "expiries": 78,
+      "quoted_sides": 27395
+    }
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "source": "https://github.com/joseprupi/quantraserver",
+  "tag": "v0.17.5",
+  "commit": "85a57acf576ad806822fd6a5ff108d3b0c0d0f34",
+  "licence": "BSD-3-Clause",
+  "files": {
+    "__init__.py": {
+      "upstream_path": "clients/python/quantra_client/__init__.py",
+      "upstream_sha256": "09e314ad011ad8e54ed07db4f441466c82e84b161ced219ff5128d1c885a20ce"
+    },
+    "client.py": {
+      "upstream_path": "clients/python/quantra_client/client.py",
+      "upstream_sha256": "48b592070c62a1e6f7e3fc36c2ffa25df52cc2c0f9bd40a652962c550cc4f7d8"
+    },
+    "batch.py": {
+      "upstream_path": "clients/python/quantra_client/batch.py",
+      "upstream_sha256": "dc8bf2d2746e39441644d30aa54adee99424df3a916427ac2de36142479fe7c0"
+    },
+    "blocks.py": {
+      "upstream_path": "clients/python/quantra_client/blocks.py",
+      "upstream_sha256": "f7e906456b5491ac19901d9c798ac33534d081409f577616298d6bc7fbd5206c"
+    },
+    "_schema.py": {
+      "upstream_path": "clients/python/quantra_client/_schema.py",
+      "upstream_sha256": "a816d222f55ac38e7c0258175fb729885855c68dcb9f83970d11cd2c58b1980e"
+    }
+  }
+}

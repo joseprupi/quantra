@@ -1,0 +1,146 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# Cancel in-progress runs on the same ref when a new commit lands.
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+# Actions are pinned by commit; dependabot (.github/dependabot.yml) proposes
+# updates.
+jobs:
+  # Decide which gates a change needs. On a pull request the filter compares
+  # with the base branch; on a push to main, with the previous commit. A
+  # change to shared files (workflows, compose files, root docs) runs both.
+  changes:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      backend: ${{ steps.filter.outputs.backend }}
+      frontend: ${{ steps.filter.outputs.frontend }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: dorny/paths-filter@0e4a8c6effa4802afeda77dc8d303f8176d7dfad # v3
+        id: filter
+        with:
+          filters: |
+            shared: &shared
+              - '.github/**'
+              - 'docker-compose*.yml'
+              - 'deploy/**'
+              - '*.md'
+              - '.gitignore'
+            backend:
+              - *shared
+              - 'backend/**'
+            frontend:
+              - *shared
+              - 'frontend/**'
+
+  backend:
+    name: backend (lint + types + tests)
+    needs: changes
+    if: needs.changes.outputs.backend == 'true'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@caf0cab7a618c569241d31dcd442f54681755d39 # v3
+        with:
+          # Same version as the Dockerfiles (ARG UV_VERSION).
+          version: "0.11.14"
+          enable-cache: true
+
+      - name: Set up Python
+        run: uv python install
+
+      - name: Sync workspace (lockfile must be up to date)
+        run: uv sync --locked --all-packages --group dev
+
+      - name: Ruff lint
+        run: uv run ruff check .
+
+      - name: Ruff format check
+        run: uv run ruff format --check .
+
+      - name: Mypy
+        run: uv run mypy packages services
+
+      - name: Pytest
+        run: uv run pytest
+
+  frontend:
+    name: frontend (lint + types + tests + build)
+    needs: changes
+    if: needs.changes.outputs.frontend == 'true'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Set up Node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Typecheck
+        run: npx tsc --noEmit
+
+      - name: Vitest
+        run: npx vitest run
+
+      - name: Build
+        env:
+          NODE_OPTIONS: --max-old-space-size=4096
+        run: npm run build
+
+  repo:
+    name: repository (compose, scripts, versions)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      # Syntax and interpolation of every compose file the docs mention,
+      # without pulling or building anything.
+      - name: Validate compose files
+        run: |
+          docker compose -f docker-compose.yml config -q
+          docker compose -f docker-compose.yml -f docker-compose.dev.yml config -q
+          docker compose -f backend/docker-compose.yml config -q
+          QUANTRA_VERSION=0.0.0 docker compose -f deploy/docker-compose.release.yml config -q
+
+      - name: Release compose mirrors the root compose
+        run: python3 .github/scripts/check-compose-parity.py
+
+      - name: Shellcheck
+        run: |
+          shellcheck deploy/*.sh .github/scripts/*.sh frontend/docker/entrypoint.sh \
+            frontend/scripts/*.sh
+
+      - name: Versions agree across the tree
+        run: |
+          version=$(python3 -c "import json; print(json.load(open('frontend/package.json'))['version'])")
+          bash .github/scripts/check-release-version.sh "$version"

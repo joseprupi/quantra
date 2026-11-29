@@ -1,0 +1,58 @@
+# Backend development infrastructure: Postgres, and optionally the pricing
+# engine, for running the services and the database-backed tests from a
+# checkout (see docs/development.md). For the whole platform use the
+# repository-root docker-compose.yml.
+#
+#   docker compose up -d postgres                       # from backend/
+#   docker compose --profile live-engine up -d          # + the pricing engine
+#
+# Ports bind to ${BIND_ADDR:-127.0.0.1}. The passwords follow the same
+# variables as the root compose file; the role passwords are created by the
+# migrations (`uv run alembic -n app upgrade head && uv run alembic -n md
+# upgrade head`) with the role name as the default.
+services:
+  postgres:
+    image: postgres:16
+    container_name: ${POSTGRES_CONTAINER_NAME:-quantra-dev-postgres}
+    environment:
+      POSTGRES_DB: quantra
+      POSTGRES_USER: quantra
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-quantra}
+    ports:
+      - "${BIND_ADDR:-127.0.0.1}:${POSTGRES_HOST_PORT:-5432}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U quantra -d quantra"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  quantra-engine:
+    image: ${QUANTRA_ENGINE_IMAGE:-ghcr.io/joseprupi/quantra-server:0.17.5}
+    platform: linux/amd64
+    container_name: ${ENGINE_CONTAINER_NAME:-quantra-dev-engine}
+    environment:
+      QUANTRA_SERVER_BIND_HOST: "0.0.0.0"
+      QUANTRA_GATEWAY_DEADLINE_MS: ${QUANTRA_GATEWAY_DEADLINE_MS:-300000}
+      QUANTRA_ROUTE_TIMEOUT_MS: ${QUANTRA_ROUTE_TIMEOUT_MS:-300000}
+      QUANTRA_REQUEST_BUDGET_MS: ${QUANTRA_REQUEST_BUDGET_MS:-300000}
+    command: ${QUANTRA_ENGINE_COMMAND-}
+    ports:
+      - "${BIND_ADDR:-127.0.0.1}:${QUANTRA_ENGINE_HOST_PORT:-50051}:50051"
+    profiles: ["live-engine"]
+    healthcheck:
+      test:
+        ["CMD-SHELL",
+         "python3 -c 'import socket; s=socket.socket(); s.settimeout(1); s.connect((\"127.0.0.1\", 50051)); s.close()' || exit 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 20s
+
+volumes:
+  postgres_data:
+
+networks:
+  default:
+    name: ${QUANTRA_NET_NAME:-quantra-dev-net}

@@ -1,0 +1,5 @@
+# The repository root is used as a secondary build context ("repo") only to
+# copy the licence files into the images.
+*
+!LICENSE
+!THIRD_PARTY_NOTICES.md

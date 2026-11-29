@@ -1,0 +1,21 @@
+# Development override: also publish Postgres, the engine and the market-data
+# service on the host, for running tests, scripts or a local orchestrator
+# against the stack.
+#
+#   docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d
+#
+# The ports are bound to ${BIND_ADDR:-127.0.0.1} like the others. Postgres is
+# published with the passwords of your .env (defaults are public: change them
+# before binding anything but loopback). See docs/development.md.
+services:
+  postgres:
+    ports:
+      - "${BIND_ADDR:-127.0.0.1}:${POSTGRES_HOST_PORT:-5432}:5432"
+
+  quantra-engine:
+    ports:
+      - "${BIND_ADDR:-127.0.0.1}:${QUANTRA_ENGINE_HOST_PORT:-50051}:50051"
+
+  market_data:
+    ports:
+      - "${BIND_ADDR:-127.0.0.1}:${MD_SERVICE_HOST_PORT:-8082}:8082"

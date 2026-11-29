@@ -1,0 +1,166 @@
+###############################################################################
+# release: tag vX.Y.Z -> images on GHCR + a GitHub release with the bundle.
+#
+#   1. version-guard: the tag must match every version written in the tree
+#      (.github/scripts/check-release-version.sh).
+#   2. images: build the four platform images (linux/amd64) and push them as
+#      ghcr.io/<owner>/quantra-{orchestrator,market-data,md-ingester,portal}
+#      with the tags X.Y.Z and latest.
+#   3. release: build the offline tarball and create the GitHub release with
+#      the install bundle (deploy/) and this version's CHANGELOG section.
+#
+# New GHCR packages are private until made public in the package settings.
+###############################################################################
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  version-guard:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.guard.outputs.version }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Check the tag matches the committed versions
+        id: guard
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          bash .github/scripts/check-release-version.sh "$VERSION"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
+  images:
+    needs: version-guard
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: quantra-orchestrator
+            context: backend
+            dockerfile: backend/services/orchestrator/Dockerfile
+          - name: quantra-market-data
+            context: backend
+            dockerfile: backend/services/market_data/Dockerfile
+          - name: quantra-md-ingester
+            context: backend
+            dockerfile: backend/services/md_ingester/Dockerfile
+          - name: quantra-portal
+            context: frontend
+            dockerfile: frontend/Dockerfile
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
+
+      - name: Log in to GHCR
+        uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push ${{ matrix.name }}
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
+        with:
+          context: ${{ matrix.context }}
+          file: ${{ matrix.dockerfile }}
+          # The repository root, for the licence files copied into the image.
+          build-contexts: |
+            repo=.
+          platforms: linux/amd64
+          push: true
+          provenance: true
+          sbom: true
+          tags: |
+            ghcr.io/${{ github.repository_owner }}/${{ matrix.name }}:${{ needs.version-guard.outputs.version }}
+            ghcr.io/${{ github.repository_owner }}/${{ matrix.name }}:latest
+          labels: |
+            org.opencontainers.image.version=${{ needs.version-guard.outputs.version }}
+            org.opencontainers.image.revision=${{ github.sha }}
+          # Reported by /health and /v1/version (orchestrator only).
+          build-args: |
+            BUILD_SHA=${{ github.sha }}
+
+  release:
+    needs: [version-guard, images]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      packages: read
+    env:
+      VERSION: ${{ needs.version-guard.outputs.version }}
+      REGISTRY: ghcr.io/${{ github.repository_owner }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Log in to GHCR
+        uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # Make room for four images and a multi-GB tarball.
+      - name: Reclaim runner disk
+        run: |
+          docker system prune -af >/dev/null
+          df -h /
+
+      - name: Pull the published images
+        run: |
+          for img in quantra-orchestrator quantra-market-data quantra-md-ingester quantra-portal; do
+            docker pull --platform linux/amd64 "$REGISTRY/$img:$VERSION"
+          done
+
+      - name: Pin the bundled .env.example to this release
+        run: |
+          sed -i "s/^QUANTRA_VERSION=.*/QUANTRA_VERSION=${VERSION}/" deploy/.env.example
+          grep '^QUANTRA_VERSION=' deploy/.env.example
+
+      - name: Build the offline install tarball
+        working-directory: deploy
+        run: |
+          ./make-release-tarball.sh "$VERSION"
+          ls -lh "quantra-selfhosted-${VERSION}.tar.gz"
+
+      - name: Release notes from CHANGELOG.md
+        run: |
+          {
+            echo "Images (linux/amd64):"
+            echo
+            for img in quantra-orchestrator quantra-market-data quantra-md-ingester quantra-portal; do
+              echo "- \`${REGISTRY}/${img}:${VERSION}\`"
+            done
+            echo
+            echo "Install: \`install.sh\` (pulls the images) or \`quantra-selfhosted-${VERSION}.tar.gz\`"
+            echo "with \`install-offline.sh\`; or build from source with \`docker compose up -d\`."
+            echo "Upgrading: see UPGRADE.md in the tarball (docs/upgrading.md)."
+            echo
+            awk "/^## \\[${VERSION}\\]/{flag=1; next} /^## \\[/{flag=0} flag" CHANGELOG.md
+          } > release-body.md
+          cat release-body.md
+
+      - name: Create the GitHub release
+        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2
+        with:
+          name: v${{ env.VERSION }}
+          body_path: release-body.md
+          files: |
+            deploy/quantra-selfhosted-${{ env.VERSION }}.tar.gz
+            deploy/docker-compose.release.yml
+            deploy/.env.example
+            deploy/install.sh
+            deploy/install-offline.sh
+            deploy/upgrade.sh
+            deploy/README.md
+            docs/upgrading.md

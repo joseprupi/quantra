@@ -1,0 +1,65 @@
+{
+  "name": "fred_restricted_series",
+  "description": "FRED series whose owners restrict reproduction (equity index levels, exchange volatility indices, ICE BofA index spreads, Moody's corporate yields). FRED states for each that reproduction requires the owner's permission. Not ingested by default: enable with `ingest --include-restricted` (or MD_INCLUDE_RESTRICTED_SERIES=true) only where your use is covered by those terms. All values are stored as published (levels verbatim, percent normalised to decimals).",
+  "series": [
+    {
+      "series_id": "DBAA",
+      "canonical_id": "USD.CREDIT.CORP.DBAA.1D.YIELD",
+      "tenor": "1D",
+      "description": "Moody's BAA corporate bond yield"
+    },
+    {
+      "series_id": "BAA10Y",
+      "canonical_id": "USD.CREDIT.SPREAD.BAA10Y.10Y.SPREAD",
+      "tenor": "10Y",
+      "description": "BAA corporate yield minus 10Y Treasury"
+    },
+    {
+      "series_id": "BAMLH0A0HYM2",
+      "canonical_id": "USD.CREDIT.OAS.BAMLH0A0HYM2.1D.SPREAD",
+      "tenor": "1D",
+      "description": "ICE BofA US High Yield OAS"
+    },
+    {
+      "series_id": "BAMLC0A0CM",
+      "canonical_id": "USD.CREDIT.OAS.BAMLC0A0CM.1D.SPREAD",
+      "tenor": "1D",
+      "description": "ICE BofA US Corporate Index OAS"
+    },
+    {
+      "series_id": "VIXCLS",
+      "canonical_id": "USD.VOL.EQ.VIXCLS.1D.LEVEL",
+      "tenor": "1D",
+      "description": "VIX close",
+      "vendor_unit": "level"
+    },
+    {
+      "series_id": "DJIA",
+      "canonical_id": "USD.EQ.INDEX.INDU.1D.LEVEL",
+      "tenor": "1D",
+      "description": "Dow Jones Industrial Average close",
+      "vendor_unit": "level"
+    },
+    {
+      "series_id": "VXNCLS",
+      "canonical_id": "USD.VOL.EQ.VXNCLS.1D.LEVEL",
+      "tenor": "1D",
+      "description": "NASDAQ-100 Volatility Index (VXN) close",
+      "vendor_unit": "level"
+    },
+    {
+      "series_id": "RVXCLS",
+      "canonical_id": "USD.VOL.EQ.RVXCLS.1D.LEVEL",
+      "tenor": "1D",
+      "description": "Russell 2000 Volatility Index (RVX) close",
+      "vendor_unit": "level"
+    },
+    {
+      "series_id": "VXDCLS",
+      "canonical_id": "USD.VOL.EQ.VXDCLS.1D.LEVEL",
+      "tenor": "1D",
+      "description": "DJIA Volatility Index (VXD) close",
+      "vendor_unit": "level"
+    }
+  ]
+}

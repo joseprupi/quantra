@@ -1,0 +1,254 @@
+###############################################################################
+# Quantra backend workspace.
+#
+# A uv "virtual workspace": there is no top-level package to build, but all
+# members listed below share one lockfile and one `.venv`. See
+# https://docs.astral.sh/uv/concepts/projects/workspaces/ for the model.
+###############################################################################
+
+[tool.uv.workspace]
+members = [
+    "packages/common",
+    "services/orchestrator",
+    "services/market_data",
+    "services/md_ingester",
+]
+
+# Tell uv that any cross-member dependency expressed as a normal requirement
+# should be resolved from the workspace, not PyPI.
+[tool.uv.sources]
+quantra-common = { workspace = true }
+quantra-orchestrator = { workspace = true }
+quantra-market-data = { workspace = true }
+quantra-md-ingester = { workspace = true }
+
+# PEP 735 dependency groups. Shared dev tooling lives at the workspace root so
+# every member sees the same ruff / mypy / pytest versions.
+[dependency-groups]
+dev = [
+    "ruff>=0.6.9",
+    "mypy>=1.11.2",
+    "pytest>=8.3.0",
+    "pytest-asyncio>=0.24.0",
+    "pytest-cov>=5.0.0",
+    # Type stubs for the engine client.
+    # ``quantra-orchestrator`` takes ``grpcio`` as a service-local
+    # runtime dep; the stubs are dev-only because they're only needed
+    # by mypy.
+    "types-grpcio>=1.0.0",
+    # The orchestrator's optional synthetic-sheet generator (extra ``sheets``)
+    # so the dev env and the test gate exercise it; same pin as the extra.
+    "QuantLib==1.41",
+]
+
+###############################################################################
+# Tool configuration shared across the workspace
+###############################################################################
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+src = [
+    "packages/common/src",
+    "services/orchestrator/src",
+    "services/market_data/src",
+    "services/md_ingester/src",
+]
+extend-exclude = [
+    ".venv",
+    "migrations/alembic/versions",
+    # FlatBuffers bindings generated from the engine release (flatc);
+    # generated code is not linted.
+    "packages/common/src/quantra_common/engine_client/_generated",
+    # The engine's Python batch client, vendored at a tag by a script
+    # (tools/vendor_engine_client.py); third-party code is not linted.
+    "services/orchestrator/src/quantra_orchestrator/_vendor",
+]
+
+[tool.ruff.lint]
+# Strict-leaning rule set. Each family is enabled deliberately; if one becomes
+# too noisy, narrow it rather than disable it wholesale.
+select = [
+    "E",    # pycodestyle errors
+    "W",    # pycodestyle warnings
+    "F",    # pyflakes
+    "I",    # isort
+    "B",    # flake8-bugbear
+    "UP",   # pyupgrade
+    "SIM",  # flake8-simplify
+    "RUF",  # ruff-specific rules
+    "C4",   # flake8-comprehensions
+    "PIE",  # flake8-pie
+    "PT",   # flake8-pytest-style
+    "RET",  # flake8-return
+    "TID",  # flake8-tidy-imports
+    "PL",   # pylint (subset enabled by default)
+    "ANN",  # flake8-annotations (drives Python type-hint discipline)
+    "ASYNC",# flake8-async
+    "S",    # flake8-bandit (security)
+]
+ignore = [
+    "PLR0913",# too-many-arguments — revisit per-service if it bites
+    "S101",   # use of `assert` — fine in tests; per-file override below
+]
+
+[tool.ruff.lint.per-file-ignores]
+"**/tests/**" = [
+    "S101",    # asserts are the point of pytest
+    "ANN",     # don't require full annotations on tests
+    "PLR2004", # magic numbers are common in tests
+]
+"**/__init__.py" = ["F401"]  # re-exports
+
+[tool.ruff.lint.flake8-bugbear]
+# FastAPI's `Depends(...)` / `Query(...)` / `Path(...)` / `Body(...)` are
+# the documented way to declare a dependency or parameter and *must*
+# appear in the default argument. They are immutable-by-design markers.
+extend-immutable-calls = [
+    "fastapi.Body",
+    "fastapi.Cookie",
+    "fastapi.Depends",
+    "fastapi.File",
+    "fastapi.Form",
+    "fastapi.Header",
+    "fastapi.Path",
+    "fastapi.Query",
+    "fastapi.Security",
+]
+
+[tool.ruff.lint.isort]
+known-first-party = [
+    "quantra_common",
+    "quantra_orchestrator",
+    "quantra_market_data",
+    "quantra_md_ingester",
+]
+
+[tool.ruff.format]
+quote-style = "double"
+indent-style = "space"
+line-ending = "lf"
+
+###############################################################################
+# mypy — strict by default. Loosened only by explicit per-module overrides.
+###############################################################################
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+warn_unused_configs = true
+warn_redundant_casts = true
+warn_unused_ignores = true
+warn_return_any = true
+disallow_any_generics = true
+disallow_untyped_defs = true
+disallow_incomplete_defs = true
+check_untyped_defs = true
+no_implicit_optional = true
+namespace_packages = true
+explicit_package_bases = true
+mypy_path = [
+    "packages/common/src",
+    "services/orchestrator/src",
+    "services/market_data/src",
+    "services/md_ingester/src",
+]
+exclude = [
+    "^.venv/",
+    "^migrations/alembic/versions/",
+    "^build/",
+    "^dist/",
+    # Generated FlatBuffers bindings have no annotations; mypy treats them
+    # as opaque.
+    "^packages/common/src/quantra_common/engine_client/_generated/",
+    # The engine's vendored batch client (third-party, unannotated).
+    "^services/orchestrator/src/quantra_orchestrator/_vendor/",
+]
+
+# openpyxl does not ship type stubs and the third-party `types-openpyxl`
+# package is incomplete for the read_only workbook code path the BoE
+# nominal-curve connector uses. Allow untyped imports for that one
+# module only — the connector wraps every openpyxl call in narrow,
+# typed helpers so the rest of the code stays strict.
+[[tool.mypy.overrides]]
+module = ["openpyxl"]
+ignore_missing_imports = true
+
+# The generated FlatBuffers bindings ship without type annotations. The upstream `flatbuffers`
+# package also ships no stubs. Both are flagged ``follow_imports =
+# skip`` so callers that ``import
+# quantra_common.engine_client._generated.quantra.*`` (and the
+# bindings' ``import flatbuffers`` themselves) typecheck without
+# touching the strictness baseline. The orchestrator's per-product
+# `engine_io.py` modules wrap every binding call in a narrow,
+# typed helper so the rest of the code stays strict.
+[[tool.mypy.overrides]]
+module = [
+    "quantra_common.engine_client._generated.*",
+    "quantra_orchestrator._vendor.*",
+    "flatbuffers",
+]
+follow_imports = "skip"
+ignore_missing_imports = true
+
+
+###############################################################################
+# pytest
+###############################################################################
+
+[tool.pytest.ini_options]
+minversion = "8.0"
+addopts = [
+    "-ra",
+    "--strict-markers",
+    "--strict-config",
+    "--showlocals",
+    # importlib mode lets us have files with the same basename in
+    # different directories (e.g. one `test_smoke.py` per workspace member)
+    # without `tests/__init__.py` and without rootdir-import surprises.
+    "--import-mode=importlib",
+]
+testpaths = [
+    "packages/common/tests",
+    "services/orchestrator/tests",
+    "services/market_data/tests",
+    "services/md_ingester/tests",
+]
+asyncio_mode = "auto"
+markers = [
+    # Opt-in lanes, skipped unless their environment variables are set (see
+    # docs/development.md, "Tests against live services"):
+    #   md_db, md_ingest_smoke, md_ingester_db, notes_db: a Postgres DSN
+    #     (QUANTRA_MD_TEST_DSN, QUANTRA_MD_INGESTER_TEST_DSN, ...);
+    #   orchestrator_db: QUANTRA_ORCHESTRATOR_TEST_APP_RW/RO/ADMIN_DSN;
+    #   orchestrator_md: QUANTRA_ORCHESTRATOR_TEST_MD_BASE_URL;
+    #   orchestrator_engine and orchestrator_engine_<product>:
+    #     QUANTRA_ORCHESTRATOR_TEST_ENGINE_GRPC_TARGET (one marker per product
+    #     so the products can be run separately);
+    #   orchestrator_md_smoke: engine, market_data URL and an md_rw DSN, seeds
+    #     and removes its own md.* rows;
+    #   orchestrator_ready_smoke: as above plus QUANTRA_ORCHESTRATOR_READY_SMOKE,
+    #     stops and restarts the market-data container to drive /ready.
+    "md_db: integration test against the md.* schema (market_data service)",
+    "md_ingester_db: integration test that writes to the md.* schema",
+    "notes_db: integration test for the notes_rw tenant role",
+    "orchestrator_db: integration test against the app.* schema",
+    "orchestrator_md: integration test against a real MD service",
+    "orchestrator_engine: integration test against a real pricing engine over gRPC",
+    "orchestrator_engine_swap_ir: live-engine integration test for POST /v1/price/swap/ir",
+    "orchestrator_engine_swaption: live-engine integration test for POST /v1/price/swaption",
+    "orchestrator_engine_bonds_fixed: live-engine integration test for POST /v1/price/bonds/fixed",
+    "orchestrator_engine_bonds_floating: live-engine integration test for POST /v1/price/bonds/floating",
+    "orchestrator_engine_cds: live-engine integration test for POST /v1/price/cds",
+    "orchestrator_engine_equity_options: live-engine integration test for POST /v1/price/equity-option",
+    "orchestrator_engine_swaps_inflation: live-engine integration test for POST /v1/price/swaps/inflation",
+    "orchestrator_md_smoke: per-product smoke against live engine + live MD + seeded md.* rows",
+    "md_ingest_smoke: scheduler-driven CLI smoke against a live md_rw Postgres pool",
+    "orchestrator_ready_smoke: live MD-down/MD-up transition test for GET /ready",
+]
+filterwarnings = [
+    "error",
+    # Starlette >= 1.3 suggests the httpx2 package for its TestClient; httpx
+    # still works. Not our code's warning.
+    "ignore:Using `httpx` with `starlette.testclient` is deprecated:UserWarning",
+]

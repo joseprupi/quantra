@@ -1,0 +1,612 @@
+###############################################################################
+# Quantra: build from source and run the whole platform.
+#
+#   cp .env.example .env      # optional: every variable has a working default
+#   docker compose up -d
+#   open http://localhost:5173
+#
+# What starts: Postgres, the pricing engine (public prebuilt image), the
+# market-data read service, the API (orchestrator), the portal, a chain of
+# one-shot containers that migrate the database, seed reference entities and
+# load recent public market data, and a small cron sidecar (ofelia) that
+# refreshes that data every day.
+#
+# Security: the stack runs in single-user mode with NO authentication. Every
+# published port is bound to ${BIND_ADDR:-127.0.0.1}, so only this machine can
+# reach it. Do not set BIND_ADDR to a public address without an authenticating
+# reverse proxy in front. Postgres, the engine and the market-data service are
+# not published at all; `docker-compose.dev.yml` publishes them (also on
+# BIND_ADDR) for development. See SECURITY.md.
+#
+# The same service graph is published as prebuilt images in
+# deploy/docker-compose.release.yml; .github/scripts/check-compose-parity.py
+# keeps the two files in step.
+#
+# Variables (all optional; see .env.example and docs/configuration.md):
+#   BIND_ADDR, PORTAL_HOST_PORT, ORCHESTRATOR_HOST_PORT    published ports
+#   POSTGRES_PASSWORD, POSTGRES_{APP_RW,APP_RO,MD_RW,MD_RO}_PASSWORD
+#   FRED_API_KEY            free key for the FRED feed; without it that feed
+#                           is skipped
+#   QUANTRA_BOE_DATA        1 loads the Bank of England feeds (SONIA, gilt and
+#                           SONIA OIS curves) and seeds the GBP curve; default
+#                           0 (the Bank publishes them under its website terms)
+#   QUANTRA_SEED_EXAMPLES   1 (default) seeds the example entities and trades
+#   QUANTRA_SEED_DEMO_BOOKS small|large seeds example books at scale (default off)
+#   QUANTRA_ENGINE_IMAGE    pricing engine image (must match this platform
+#                           version, see docs/compatibility.md)
+#   *_CONTAINER_NAME, QUANTRA_NET_NAME   rename for a second, isolated stack
+###############################################################################
+
+x-runtime-env: &runtime-env
+  ENV: dev
+  LOG_LEVEL: ${LOG_LEVEL:-INFO}
+
+# In-network DSNs. A password containing URL-reserved characters (@ : / ? #)
+# must be percent-encoded in the corresponding *_PASSWORD variable.
+x-dsn-admin: &dsn-admin postgresql+asyncpg://quantra:${POSTGRES_PASSWORD:-quantra}@postgres:5432/quantra
+x-dsn-app-rw: &dsn-app-rw postgresql+asyncpg://app_rw:${POSTGRES_APP_RW_PASSWORD:-app_rw}@postgres:5432/quantra
+x-dsn-app-ro: &dsn-app-ro postgresql+asyncpg://app_ro:${POSTGRES_APP_RO_PASSWORD:-app_ro}@postgres:5432/quantra
+x-dsn-md-rw: &dsn-md-rw postgresql+asyncpg://md_rw:${POSTGRES_MD_RW_PASSWORD:-md_rw}@postgres:5432/quantra
+x-dsn-md-ro: &dsn-md-ro postgresql+asyncpg://md_ro:${POSTGRES_MD_RO_PASSWORD:-md_ro}@postgres:5432/quantra
+
+x-ingester-env: &ingester-env
+  POSTGRES_DSN_MD_RW: *dsn-md-rw
+  # Bank of England feeds (boe, boe_ois, boe_sonia): off unless 1.
+  QUANTRA_BOE_DATA: ${QUANTRA_BOE_DATA:-0}
+  ENV: dev
+  LOG_LEVEL: ${LOG_LEVEL:-INFO}
+
+# Boot ingests only need the schema; they exit 0 when a feed is unreachable
+# (--best-effort), so an offline first boot still completes.
+x-boot-ingest: &boot-ingest
+  image: quantra-md-ingester:local
+  environment: *ingester-env
+  depends_on:
+    postgres:
+      condition: service_healthy
+    migrate:
+      condition: service_completed_successfully
+  restart: "no"
+
+services:
+  postgres:
+    image: postgres:16
+    container_name: ${POSTGRES_CONTAINER_NAME:-quantra-postgres}
+    environment:
+      POSTGRES_DB: quantra
+      POSTGRES_USER: quantra
+      # Applied only when the data volume is first created; changing it later
+      # needs ALTER ROLE quantra PASSWORD ... (see docs/configuration.md).
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-quantra}
+    # Room for the API, the market-data service and up to four valuation
+    # runners within the per-role connection limits (backend/migrations/README.md).
+    command: ["postgres", "-c", "max_connections=200"]
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U quantra -d quantra"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  # Pricing engine: the open-source C++/QuantLib server
+  # (github.com/joseprupi/quantraserver), gRPC on :50051 inside the network.
+  # An empty QUANTRA_ENGINE_COMMAND keeps the image's own entrypoint.
+  quantra-engine:
+    image: ${QUANTRA_ENGINE_IMAGE:-ghcr.io/joseprupi/quantra-server:0.17.5}
+    # The engine image is published for amd64 only; arm64 hosts run it
+    # under emulation.
+    platform: linux/amd64
+    container_name: ${ENGINE_CONTAINER_NAME:-quantra-engine}
+    environment:
+      QUANTRA_SERVER_BIND_HOST: "0.0.0.0"
+      # Engine deadlines. The image defaults are too short for equity-vol
+      # calibration and Monte Carlo validation on full option sheets.
+      QUANTRA_GATEWAY_DEADLINE_MS: ${QUANTRA_GATEWAY_DEADLINE_MS:-300000}
+      QUANTRA_ROUTE_TIMEOUT_MS: ${QUANTRA_ROUTE_TIMEOUT_MS:-300000}
+      QUANTRA_REQUEST_BUDGET_MS: ${QUANTRA_REQUEST_BUDGET_MS:-300000}
+    command: ${QUANTRA_ENGINE_COMMAND-}
+    healthcheck:
+      test:
+        ["CMD-SHELL",
+         "python3 -c 'import socket; s=socket.socket(); s.settimeout(1); s.connect((\"127.0.0.1\", 50051)); s.close()' || exit 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 20s
+
+  # migrate: Alembic upgrade of both schemas, then (re)apply the role
+  # passwords from the environment on every boot. Runs as the superuser.
+  # The two optional roles (POSTGRES_NOTES_PASSWORD,
+  # POSTGRES_OPTION_QUOTES_PASSWORD) are created only when their password is
+  # set; leave them empty unless you use them.
+  migrate:
+    build:
+      context: ./backend
+      dockerfile: services/orchestrator/Dockerfile
+      additional_contexts:
+        repo: .
+    image: quantra-orchestrator:local
+    environment:
+      <<: *runtime-env
+      POSTGRES_DSN_ADMIN: *dsn-admin
+      POSTGRES_APP_RW_PASSWORD: ${POSTGRES_APP_RW_PASSWORD:-app_rw}
+      POSTGRES_APP_RO_PASSWORD: ${POSTGRES_APP_RO_PASSWORD:-app_ro}
+      POSTGRES_MD_RW_PASSWORD: ${POSTGRES_MD_RW_PASSWORD:-md_rw}
+      POSTGRES_MD_RO_PASSWORD: ${POSTGRES_MD_RO_PASSWORD:-md_ro}
+      POSTGRES_NOTES_PASSWORD: ${POSTGRES_NOTES_PASSWORD:-}
+      POSTGRES_OPTION_QUOTES_PASSWORD: ${POSTGRES_OPTION_QUOTES_PASSWORD:-}
+    command:
+      ["sh", "-c", "alembic -n app upgrade head && alembic -n md upgrade head && python scripts/set_role_passwords.py"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
+
+  # Boot ingests: load the last ten days of each keyless public feed so a
+  # fresh install prices immediately (the Bank of England ones only with
+  # QUANTRA_BOE_DATA=1; otherwise they log one line and exit 0). This service also builds the
+  # md-ingester image that the other one-shots and the cron jobs reuse.
+  boe-ois-ingest:
+    <<: *boot-ingest
+    build:
+      context: ./backend
+      dockerfile: services/md_ingester/Dockerfile
+      additional_contexts:
+        repo: .
+    command: ["ingest", "--source", "boe_ois", "--lookback-days", "10", "--best-effort"]
+
+  boe-ingest:
+    <<: *boot-ingest
+    command: ["ingest", "--source", "boe", "--lookback-days", "10", "--best-effort"]
+
+  treasury-ingest:
+    <<: *boot-ingest
+    command: ["ingest", "--source", "treasury", "--lookback-days", "10", "--best-effort"]
+
+  ecb-ingest:
+    <<: *boot-ingest
+    command: ["ingest", "--source", "ecb", "--lookback-days", "10", "--best-effort"]
+
+  # FRED needs FRED_API_KEY (free); without it the ingest logs one line and
+  # exits 0.
+  fred-ingest:
+    <<: *boot-ingest
+    environment:
+      <<: *ingester-env
+      FRED_API_KEY: ${FRED_API_KEY:-}
+    command: ["ingest", "--source", "fred", "--lookback-days", "10", "--best-effort"]
+
+  # fixings-backfill: two years of the daily series the example indices read
+  # their fixings from (body.fixings_source): the BoE SONIA fixing (only with
+  # QUANTRA_BOE_DATA=1), FRED SOFR
+  # and ESTR (with FRED_API_KEY) and the synthetic Euribor 6M series. Upserts,
+  # so a restart only rewrites the same values. The daily jobs below keep them
+  # current. See docs/market-data.md, "Index fixings".
+  fixings-backfill:
+    <<: *boot-ingest
+    environment:
+      <<: *ingester-env
+      FRED_API_KEY: ${FRED_API_KEY:-}
+    command: ["ingest", "--source", "boe_sonia,fred,synthetic_fixings", "--lookback-days", "${FIXINGS_BACKFILL_DAYS:-730}", "--best-effort"]
+
+  # roll-dates: move the reference date of the data-backed curves (and of the
+  # example entities) to the latest ingested business day. Idempotent.
+  roll-dates:
+    image: quantra-md-ingester:local
+    environment:
+      <<: *ingester-env
+      POSTGRES_DSN_APP_RW: *dsn-app-rw
+    command: ["roll-curve-dates"]
+    depends_on:
+      init-seed:
+        condition: service_completed_successfully
+      boe-ois-ingest:
+        condition: service_completed_successfully
+      treasury-ingest:
+        condition: service_completed_successfully
+      fixings-backfill:
+        condition: service_completed_successfully
+    restart: "no"
+
+  # market_data: read-only market-data service (catalogue, series, quote
+  # resolution). Reached by the orchestrator, and by the browser through the
+  # portal at /_md/.
+  market_data:
+    build:
+      context: ./backend
+      dockerfile: services/market_data/Dockerfile
+      additional_contexts:
+        repo: .
+    image: quantra-market-data:local
+    container_name: ${MD_CONTAINER_NAME:-quantra-market-data}
+    environment:
+      <<: *runtime-env
+      POSTGRES_DSN_MD_RO: *dsn-md-ro
+      MD_SERVICE_PORT: "8082"
+      DEFAULT_SNAPSHOT_NAME: ${DEFAULT_SNAPSHOT_NAME:-PUBLIC_USD_EOD}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+
+  # orchestrator: the Quantra API (OpenAPI docs at /docs). Single-user mode
+  # (AUTH_MODE=single_user): no login, every caller is the same implicit user.
+  orchestrator:
+    build:
+      context: ./backend
+      dockerfile: services/orchestrator/Dockerfile
+      additional_contexts:
+        repo: .
+    image: quantra-orchestrator:local
+    container_name: ${ORCHESTRATOR_CONTAINER_NAME:-quantra-orchestrator}
+    environment:
+      <<: *runtime-env
+      ORCHESTRATOR_PORT: "8080"
+      AUTH_MODE: single_user
+      # Host names the API may be reached by besides localhost and IP
+      # addresses (comma-separated). Set it when the stack is reached through
+      # a DNS name, e.g. ALLOWED_HOSTS=quantra.example.com.
+      ALLOWED_HOSTS: ${ALLOWED_HOSTS:-}
+      # Extra browser origins allowed to write (a dev server on another port).
+      TRUSTED_ORIGINS: ${TRUSTED_ORIGINS:-}
+      MAX_REQUEST_BODY_BYTES: ${MAX_REQUEST_BODY_BYTES:-33554432}
+      # A quote older than this many days before the pricing date is missing.
+      MD_MAX_QUOTE_AGE_DAYS: ${MD_MAX_QUOTE_AGE_DAYS:-10}
+      # How far back an index reading its fixings from a series reads it.
+      FIXINGS_LOOKBACK_DAYS: ${FIXINGS_LOOKBACK_DAYS:-730}
+      POSTGRES_DSN_APP_RW: *dsn-app-rw
+      POSTGRES_DSN_APP_RO: *dsn-app-ro
+      POSTGRES_DSN_MD_RO: *dsn-md-ro
+      # Write role for the user market-data import and series routes.
+      POSTGRES_DSN_MD_RW: *dsn-md-rw
+      # Optional reader for a bring-your-own option-quote table. Empty = the
+      # /v1/option-quotes table routes answer 503; option sheets still work.
+      POSTGRES_DSN_OPTION_QUOTES: ${POSTGRES_DSN_OPTION_QUOTES:-}
+      MD_SERVICE_URL: http://market_data:8082
+      MD_SERVICE_TIMEOUT_S: "10.0"
+      ENGINE_GRPC_TARGET: quantra-engine:50051
+      # Per-call engine deadline in seconds; keep it below the engine's own.
+      ENGINE_TIMEOUT_S: ${ENGINE_TIMEOUT_S:-180}
+      ENGINE_GRPC_TIMEOUT_S: ${ENGINE_TIMEOUT_S:-180}
+      # The engine's GET /meta: block status reports whether its schema_hash
+      # matches the one stored trade blocks are packed for.
+      ENGINE_HTTP_URL: ${ENGINE_HTTP_URL:-http://quantra-engine:8080}
+      # Same value as the runner's, so block status reports the mode the
+      # runner uses (docs/configuration.md).
+      RUN_TRADE_BLOCKS: ${RUN_TRADE_BLOCKS:-store}
+      # Most scenarios one sensitivity run may plan (422 above).
+      SENSITIVITY_MAX_SCENARIOS: ${SENSITIVITY_MAX_SCENARIOS:-500}
+    ports:
+      - "${BIND_ADDR:-127.0.0.1}:${ORCHESTRATOR_HOST_PORT:-8080}:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      quantra-engine:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test:
+        ["CMD", "python", "-c",
+         "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/health', timeout=3).read()"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 10s
+
+  # init-seed: reference entities (index conventions and the two data-backed
+  # curves) and, with QUANTRA_SEED_EXAMPLES=1, a small set of example curves,
+  # surfaces and one trade per product, named "Example · ...", that the roll
+  # job keeps on the latest business day. Idempotent.
+  init-seed:
+    image: quantra-orchestrator:local
+    environment:
+      QUANTRA_ORCH_URL: http://orchestrator:8080
+      QUANTRA_SEED_EXAMPLES: ${QUANTRA_SEED_EXAMPLES:-1}
+      QUANTRA_BOE_DATA: ${QUANTRA_BOE_DATA:-0}
+    command: ["python", "scripts/seed_reference_entities.py"]
+    depends_on:
+      orchestrator:
+        condition: service_healthy
+      # The example snapshot it builds freezes the index fixings series.
+      fixings-backfill:
+        condition: service_completed_successfully
+    restart: "no"
+
+  # seed-option-sheets: the two published option sheets and five generated
+  # synthetic ones, priced on the seeded USD Treasury curve at its rolled
+  # date. Idempotent by name; a sheet that cannot be generated is a warning.
+  seed-option-sheets:
+    image: quantra-orchestrator:local
+    environment:
+      QUANTRA_ORCH_URL: http://orchestrator:8080
+    command: ["python", "scripts/seed_option_sheets.py"]
+    depends_on:
+      orchestrator:
+        condition: service_healthy
+      roll-dates:
+        condition: service_completed_successfully
+    restart: "no"
+
+  # snapshot-eod: the end-of-day market snapshot ("EOD <date>", source
+  # auto_eod): every live market object at its current version and the quotes
+  # they link to, frozen at the latest ingested business day. Idempotent per
+  # date; also run every evening by ofelia, or by hand:
+  # `docker compose run --rm snapshot-eod` (add `--as-of YYYY-MM-DD`).
+  snapshot-eod:
+    image: quantra-orchestrator:local
+    environment:
+      QUANTRA_ORCH_URL: http://orchestrator:8080
+    entrypoint: ["python", "scripts/build_eod_snapshot.py"]
+    depends_on:
+      orchestrator:
+        condition: service_healthy
+      roll-dates:
+        condition: service_completed_successfully
+      # The first snapshot of a fresh install covers the seeded example books.
+      seed-demo-books:
+        condition: service_completed_successfully
+    restart: "no"
+
+  # runner: executes valuation runs (POST /v1/runs, /v1/books/{id}:value). Same
+  # image and settings as the orchestrator; it polls app.runs (SELECT ... FOR
+  # UPDATE SKIP LOCKED), so several can share one run:
+  # `docker compose up -d --scale runner=2` (up to four within the database
+  # connection limits). No published port.
+  runner:
+    image: quantra-orchestrator:local
+    command: ["python", "-m", "quantra_orchestrator.runner"]
+    environment:
+      <<: *runtime-env
+      AUTH_MODE: single_user
+      POSTGRES_DSN_APP_RW: *dsn-app-rw
+      POSTGRES_DSN_APP_RO: *dsn-app-ro
+      POSTGRES_DSN_MD_RO: *dsn-md-ro
+      MD_SERVICE_URL: http://market_data:8082
+      MD_MAX_QUOTE_AGE_DAYS: ${MD_MAX_QUOTE_AGE_DAYS:-10}
+      FIXINGS_LOOKBACK_DAYS: ${FIXINGS_LOOKBACK_DAYS:-730}
+      MD_SERVICE_TIMEOUT_S: "10.0"
+      ENGINE_GRPC_TARGET: quantra-engine:50051
+      # A run's engine deadline stays above the engine's own route timeout
+      # (QUANTRA_ROUTE_TIMEOUT_MS, 300 s): a worker keeps computing after its
+      # caller gives up, so the runner waits for the engine's answer instead.
+      ENGINE_TIMEOUT_S: ${RUNNER_ENGINE_TIMEOUT_S:-330}
+      ENGINE_GRPC_TIMEOUT_S: ${RUNNER_ENGINE_TIMEOUT_S:-330}
+      # The engine's HTTP gateway: /meta capacity (engine >= 0.17.1) sets the
+      # initial requests in flight; an older engine reports none (fallback).
+      ENGINE_HTTP_URL: ${ENGINE_HTTP_URL:-http://quantra-engine:8080}
+      # Engine requests one run keeps in flight (default 8 = one engine's workers).
+      PRICING_MAX_CONCURRENCY: ${PRICING_MAX_CONCURRENCY:-8}
+      # Adaptive concurrency stays at or below this (config.adaptive_concurrency).
+      PRICING_MAX_CONCURRENCY_CEILING: ${PRICING_MAX_CONCURRENCY_CEILING:-64}
+      # A run whose runner stopped heart-beating this long is re-queued once.
+      RUNNER_STALE_AFTER_S: ${RUNNER_STALE_AFTER_S:-300}
+      # How a run's market groups become engine requests (docs/portfolio.md,
+      # "Grouping and requests") and how many of its tasks one runner prices at once.
+      RUN_CHUNKING: ${RUN_CHUNKING:-affinity}
+      RUNNER_TASKS_IN_FLIGHT: ${RUNNER_TASKS_IN_FLIGHT:-4}
+      # The engine's batch client (docs/portfolio.md, "The engine's batch
+      # client"): empty = auto (the client with a process pool for tasks of
+      # 1,000 trades or more, swaptions excepted, when the runner may use more
+      # than 2 CPUs), own = the runner's own request builder, batch = the client
+      # for every batch.
+      RUN_ENGINE_CLIENT: ${RUN_ENGINE_CLIENT:-}
+      RUN_BATCH_POOL: ${RUN_BATCH_POOL:-}
+      RUN_BATCH_PROCESSES: ${RUN_BATCH_PROCESSES:-}
+      RUN_BATCH_POOL_MIN_TRADES: ${RUN_BATCH_POOL_MIN_TRADES:-}
+      RUN_BATCH_START_METHOD: ${RUN_BATCH_START_METHOD:-}
+      # Stored per-trade blocks (docs/portfolio.md, "Stored trade blocks"):
+      # store = requests assembled from app.trade_blocks (built and written
+      # back when missing or stale; only against an engine reporting the same
+      # schema_hash in GET /meta, else as off); off = requests built per run.
+      RUN_TRADE_BLOCKS: ${RUN_TRADE_BLOCKS:-store}
+      # Sensitivity scenarios: auto = requests with the engine's price_only
+      # (NPVs only, engine >= 0.17.5); off = full responses.
+      RUN_PRICE_ONLY: ${RUN_PRICE_ONLY:-auto}
+      # How block requests are sent: own = the runner's channel (default);
+      # batch = the engine client's price_batch with BlockGroup.
+      RUN_BLOCKS_SEND: ${RUN_BLOCKS_SEND:-own}
+      # 1 = check every assembled request with the client's verifier (debug).
+      RUN_VERIFY_REQUESTS: ${RUN_VERIFY_REQUESTS:-}
+      # Small pools: up to four runners fit the role connection limits.
+      PG_POOL_SIZE_APP_RW: "4"
+      PG_POOL_MAX_OVERFLOW_APP_RW: "4"
+      PG_POOL_SIZE_APP_RO: "8"
+      PG_POOL_MAX_OVERFLOW_APP_RO: "4"
+    depends_on:
+      orchestrator:
+        condition: service_healthy
+    # The image's HTTP health check is the API's; a runner serves no port (its
+    # liveness is the heartbeat on the runs it holds).
+    healthcheck:
+      disable: true
+    restart: unless-stopped
+
+  # valuation-eod: queues a run for every book flagged eod on the latest
+  # end-of-day snapshot (idempotent per book and snapshot); the runner executes
+  # them. Also run every evening by ofelia, or by hand:
+  # `docker compose run --rm valuation-eod` (add `--wait` to wait for the runs).
+  valuation-eod:
+    image: quantra-orchestrator:local
+    environment:
+      QUANTRA_ORCH_URL: http://orchestrator:8080
+    entrypoint: ["python", "scripts/value_eod_books.py"]
+    depends_on:
+      snapshot-eod:
+        condition: service_completed_successfully
+    restart: "no"
+
+  # pnl-eod: queues the day-over-day P&L report of every book flagged eod
+  # (its run on the previous end-of-day snapshot -> its run on the latest;
+  # idempotent per pair of runs); the runner computes them once the runs are
+  # done. Also run every evening by ofelia, or by hand:
+  # `docker compose run --rm pnl-eod` (add `--wait` to wait for the reports).
+  pnl-eod:
+    image: quantra-orchestrator:local
+    environment:
+      QUANTRA_ORCH_URL: http://orchestrator:8080
+    entrypoint: ["python", "scripts/pnl_eod_reports.py"]
+    depends_on:
+      valuation-eod:
+        condition: service_completed_successfully
+    restart: "no"
+
+  # seed-demo-books: opt-in example books at scale (QUANTRA_SEED_DEMO_BOOKS=small
+  # for a 1,000-trade multi-asset desk, large for 28,500 trades; empty = the
+  # container exits at once). Needs the examples (QUANTRA_SEED_EXAMPLES=1).
+  # Idempotent per book; see docs/portfolio.md, "Example books".
+  seed-demo-books:
+    image: quantra-orchestrator:local
+    environment:
+      QUANTRA_ORCH_URL: http://orchestrator:8080
+      QUANTRA_SEED_DEMO_BOOKS: ${QUANTRA_SEED_DEMO_BOOKS:-}
+      POSTGRES_DSN_APP_RW: *dsn-app-rw
+      QUANTRA_MD_URL: http://market_data:8082
+    command: ["python", "scripts/seed_demo_books.py"]
+    depends_on:
+      orchestrator:
+        condition: service_healthy
+      roll-dates:
+        condition: service_completed_successfully
+    restart: "no"
+
+  # ofelia: daily cron that runs the md-ingester image once per job on this
+  # stack's network (times in UTC). It needs the host Docker socket. The
+  # socket gives the container full control of the Docker daemon (":ro" does
+  # not restrict API calls), so the image is pinned by digest. To run without
+  # it: `docker compose up -d --scale ofelia=0` and refresh data by hand (see
+  # docs/market-data-sources.md).
+  ofelia:
+    image: mcuadros/ofelia:0.3@sha256:75c3a3d7ddeb99bc1545a4955155019f0444f6e6d6f812f4e3304bfae8e67304
+    container_name: ${OFELIA_CONTAINER_NAME:-quantra-ofelia}
+    command: ["daemon", "--docker"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    restart: unless-stopped
+    labels:
+      # Bank of England SONIA OIS curve (only with QUANTRA_BOE_DATA=1):
+      # workbooks refresh around midday UK.
+      ofelia.job-run.md-ingest-boe-ois.schedule: "0 30 12 * * *"
+      ofelia.job-run.md-ingest-boe-ois.image: "quantra-md-ingester:local"
+      ofelia.job-run.md-ingest-boe-ois.command: "ingest --source boe_ois --lookback-days 10"
+      ofelia.job-run.md-ingest-boe-ois.network: "${QUANTRA_NET_NAME:-quantra-net}"
+      ofelia.job-run.md-ingest-boe-ois.environment: '["POSTGRES_DSN_MD_RW=postgresql+asyncpg://md_rw:${POSTGRES_MD_RW_PASSWORD:-md_rw}@postgres:5432/quantra", "QUANTRA_BOE_DATA=${QUANTRA_BOE_DATA:-0}", "ENV=dev", "LOG_LEVEL=${LOG_LEVEL:-INFO}"]'
+
+      # Bank of England SONIA fixings and gilt curve (only with QUANTRA_BOE_DATA=1).
+      ofelia.job-run.md-ingest-boe.schedule: "0 0 17 * * *"
+      ofelia.job-run.md-ingest-boe.image: "quantra-md-ingester:local"
+      ofelia.job-run.md-ingest-boe.command: "ingest --source boe --lookback-days 10"
+      ofelia.job-run.md-ingest-boe.network: "${QUANTRA_NET_NAME:-quantra-net}"
+      ofelia.job-run.md-ingest-boe.environment: '["POSTGRES_DSN_MD_RW=postgresql+asyncpg://md_rw:${POSTGRES_MD_RW_PASSWORD:-md_rw}@postgres:5432/quantra", "QUANTRA_BOE_DATA=${QUANTRA_BOE_DATA:-0}", "ENV=dev", "LOG_LEVEL=${LOG_LEVEL:-INFO}"]'
+
+      # US Treasury nominal and real curves (end of day New York).
+      ofelia.job-run.md-ingest-treasury.schedule: "0 0 21 * * *"
+      ofelia.job-run.md-ingest-treasury.image: "quantra-md-ingester:local"
+      ofelia.job-run.md-ingest-treasury.command: "ingest --source treasury --lookback-days 10"
+      ofelia.job-run.md-ingest-treasury.network: "${QUANTRA_NET_NAME:-quantra-net}"
+      ofelia.job-run.md-ingest-treasury.environment: '["POSTGRES_DSN_MD_RW=postgresql+asyncpg://md_rw:${POSTGRES_MD_RW_PASSWORD:-md_rw}@postgres:5432/quantra", "ENV=dev", "LOG_LEVEL=${LOG_LEVEL:-INFO}"]'
+
+      # ECB euro FX reference rates and HICP (published around 16:00 CET).
+      ofelia.job-run.md-ingest-ecb.schedule: "0 30 17 * * *"
+      ofelia.job-run.md-ingest-ecb.image: "quantra-md-ingester:local"
+      ofelia.job-run.md-ingest-ecb.command: "ingest --source ecb --lookback-days 10"
+      ofelia.job-run.md-ingest-ecb.network: "${QUANTRA_NET_NAME:-quantra-net}"
+      ofelia.job-run.md-ingest-ecb.environment: '["POSTGRES_DSN_MD_RW=postgresql+asyncpg://md_rw:${POSTGRES_MD_RW_PASSWORD:-md_rw}@postgres:5432/quantra", "ENV=dev", "LOG_LEVEL=${LOG_LEVEL:-INFO}"]'
+
+      # Roll the data-backed curves and the examples to the freshest day,
+      # after the day's ingests.
+      ofelia.job-run.md-roll-curve-dates.schedule: "0 30 21 * * *"
+      ofelia.job-run.md-roll-curve-dates.image: "quantra-md-ingester:local"
+      ofelia.job-run.md-roll-curve-dates.command: "roll-curve-dates"
+      ofelia.job-run.md-roll-curve-dates.network: "${QUANTRA_NET_NAME:-quantra-net}"
+      ofelia.job-run.md-roll-curve-dates.environment: '["POSTGRES_DSN_MD_RW=postgresql+asyncpg://md_rw:${POSTGRES_MD_RW_PASSWORD:-md_rw}@postgres:5432/quantra", "POSTGRES_DSN_APP_RW=postgresql+asyncpg://app_rw:${POSTGRES_APP_RW_PASSWORD:-app_rw}@postgres:5432/quantra", "ENV=dev", "LOG_LEVEL=${LOG_LEVEL:-INFO}"]'
+
+      # End-of-day market snapshot, after the date roll (21:30).
+      ofelia.job-run.snapshot-eod.schedule: "0 45 21 * * *"
+      ofelia.job-run.snapshot-eod.image: "quantra-orchestrator:local"
+      ofelia.job-run.snapshot-eod.command: "python scripts/build_eod_snapshot.py"
+      ofelia.job-run.snapshot-eod.network: "${QUANTRA_NET_NAME:-quantra-net}"
+      ofelia.job-run.snapshot-eod.environment: '["QUANTRA_ORCH_URL=http://orchestrator:8080", "ENV=dev", "LOG_LEVEL=${LOG_LEVEL:-INFO}"]'
+
+      # End-of-day valuation of the books flagged eod, after the snapshot (21:45).
+      ofelia.job-run.valuation-eod.schedule: "0 0 22 * * *"
+      ofelia.job-run.valuation-eod.image: "quantra-orchestrator:local"
+      ofelia.job-run.valuation-eod.command: "python scripts/value_eod_books.py"
+      ofelia.job-run.valuation-eod.network: "${QUANTRA_NET_NAME:-quantra-net}"
+      ofelia.job-run.valuation-eod.environment: '["QUANTRA_ORCH_URL=http://orchestrator:8080", "ENV=dev", "LOG_LEVEL=${LOG_LEVEL:-INFO}"]'
+
+      # End-of-day P&L reports of the books flagged eod, after the valuation (22:00).
+      ofelia.job-run.pnl-eod.schedule: "0 15 22 * * *"
+      ofelia.job-run.pnl-eod.image: "quantra-orchestrator:local"
+      ofelia.job-run.pnl-eod.command: "python scripts/pnl_eod_reports.py"
+      ofelia.job-run.pnl-eod.network: "${QUANTRA_NET_NAME:-quantra-net}"
+      ofelia.job-run.pnl-eod.environment: '["QUANTRA_ORCH_URL=http://orchestrator:8080", "ENV=dev", "LOG_LEVEL=${LOG_LEVEL:-INFO}"]'
+
+      # FRED (needs FRED_API_KEY; skipped without it).
+      ofelia.job-run.md-ingest-fred.schedule: "0 0 22 * * *"
+      ofelia.job-run.md-ingest-fred.image: "quantra-md-ingester:local"
+      ofelia.job-run.md-ingest-fred.command: "ingest --source fred --lookback-days 10"
+      ofelia.job-run.md-ingest-fred.network: "${QUANTRA_NET_NAME:-quantra-net}"
+      ofelia.job-run.md-ingest-fred.environment: '["POSTGRES_DSN_MD_RW=postgresql+asyncpg://md_rw:${POSTGRES_MD_RW_PASSWORD:-md_rw}@postgres:5432/quantra", "FRED_API_KEY=${FRED_API_KEY:-}", "ENV=dev", "LOG_LEVEL=${LOG_LEVEL:-INFO}"]'
+
+      # Synthetic daily index fixings (the Euribor 6M series of the examples;
+      # docs/market-data.md, "Index fixings"). Remove the job when a licensed
+      # feed fills the series.
+      ofelia.job-run.md-ingest-synthetic-fixings.schedule: "0 15 21 * * *"
+      ofelia.job-run.md-ingest-synthetic-fixings.image: "quantra-md-ingester:local"
+      ofelia.job-run.md-ingest-synthetic-fixings.command: "ingest --source synthetic_fixings --lookback-days 10"
+      ofelia.job-run.md-ingest-synthetic-fixings.network: "${QUANTRA_NET_NAME:-quantra-net}"
+      ofelia.job-run.md-ingest-synthetic-fixings.environment: '["POSTGRES_DSN_MD_RW=postgresql+asyncpg://md_rw:${POSTGRES_MD_RW_PASSWORD:-md_rw}@postgres:5432/quantra", "ENV=dev", "LOG_LEVEL=${LOG_LEVEL:-INFO}"]'
+
+      # Retention (python -m quantra_orchestrator prune): pricing traces older
+      # than TRACE_RETENTION_DAYS; with DELETED_RETENTION_DAYS, soft-deleted
+      # entities; with PRICING_HISTORY_RETENTION_DAYS, pricing history (the
+      # last two are off by default).
+      ofelia.job-run.prune.schedule: "0 0 3 * * *"
+      ofelia.job-run.prune.image: "quantra-orchestrator:local"
+      ofelia.job-run.prune.command: "python -m quantra_orchestrator prune"
+      ofelia.job-run.prune.network: "${QUANTRA_NET_NAME:-quantra-net}"
+      ofelia.job-run.prune.environment: '["POSTGRES_DSN_APP_RW=postgresql+asyncpg://app_rw:${POSTGRES_APP_RW_PASSWORD:-app_rw}@postgres:5432/quantra", "POSTGRES_DSN_ADMIN=postgresql+asyncpg://quantra:${POSTGRES_PASSWORD:-quantra}@postgres:5432/quantra", "TRACE_RETENTION_DAYS=${TRACE_RETENTION_DAYS:-30}", "DELETED_RETENTION_DAYS=${DELETED_RETENTION_DAYS:-}", "PRICING_HISTORY_RETENTION_DAYS=${PRICING_HISTORY_RETENTION_DAYS:-}", "ENV=dev", "LOG_LEVEL=${LOG_LEVEL:-INFO}"]'
+
+  # portal: the browser UI (nginx). Serves the built app and proxies /v1/ and
+  # /auth/ to the orchestrator and /_md/ to market_data, so the browser talks
+  # to one origin.
+  portal:
+    build:
+      context: ./frontend
+      additional_contexts:
+        repo: .
+    image: quantra-portal:local
+    container_name: ${PORTAL_CONTAINER_NAME:-quantra-portal}
+    environment:
+      ORCHESTRATOR_URL: ""
+      ORCHESTRATOR_PROXY_TARGET: http://orchestrator:8080
+      # Initial As-Of before any market data has been ingested; afterwards the
+      # portal defaults to the latest ingested business day.
+      DEFAULT_AS_OF: ${DEFAULT_AS_OF:-2025-01-15}
+      # Optional Google Analytics 4 measurement id. Empty (the default) loads
+      # no analytics script.
+      GA_MEASUREMENT_ID: ${GA_MEASUREMENT_ID:-}
+    ports:
+      - "${BIND_ADDR:-127.0.0.1}:${PORTAL_HOST_PORT:-5173}:8080"
+    depends_on:
+      orchestrator:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/ >/dev/null 2>&1 || exit 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 5s
+
+volumes:
+  postgres_data:
+
+networks:
+  default:
+    name: ${QUANTRA_NET_NAME:-quantra-net}

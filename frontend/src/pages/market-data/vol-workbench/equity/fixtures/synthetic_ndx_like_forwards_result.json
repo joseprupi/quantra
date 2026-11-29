@@ -1,0 +1,470 @@
+{
+ "sheet_id": "NDX_SYN_2026-09-30",
+ "underlying_id": "NDX_SYN",
+ "spot": 24000.0,
+ "filter": {
+  "max_relative_spread": 0.05,
+  "min_quotes_per_expiry": 4,
+  "moneyness_window": 0.25
+ },
+ "expiries": [
+  {
+   "expiry": "2026-10-16",
+   "time": 0.043835616438,
+   "quotes_used": 20,
+   "quotes_dropped": 5,
+   "dropped": [
+    {
+     "expiry": "2026-10-16",
+     "strike": 31200.0,
+     "reason": "negative bid or non-positive ask"
+    },
+    {
+     "expiry": "2026-10-16",
+     "strike": 16800.0,
+     "reason": "outside moneyness window [18025.19776, 30041.99627] around first-pass forward 24033.59701"
+    },
+    {
+     "expiry": "2026-10-16",
+     "strike": 17400.0,
+     "reason": "outside moneyness window [18025.19776, 30041.99627] around first-pass forward 24033.59701"
+    },
+    {
+     "expiry": "2026-10-16",
+     "strike": 18000.0,
+     "reason": "outside moneyness window [18025.19776, 30041.99627] around first-pass forward 24033.59701"
+    },
+    {
+     "expiry": "2026-10-16",
+     "strike": 30600.0,
+     "reason": "outside moneyness window [18025.19776, 30041.99627] around first-pass forward 24033.59701"
+    }
+   ],
+   "usable": true,
+   "forward": 24033.597012378155,
+   "implied_discount_factor": 0.998251948091,
+   "curve_discount_factor": 0.998251948091,
+   "implied_funding_bp": -5.1e-11,
+   "implied_dividend_yield": 0.008,
+   "fit_residual_rmse": 2e-12,
+   "max_abs_residual": 4e-12
+  },
+  {
+   "expiry": "2026-11-20",
+   "time": 0.139726027397,
+   "quotes_used": 20,
+   "quotes_dropped": 5,
+   "dropped": [
+    {
+     "expiry": "2026-11-20",
+     "strike": 16800.0,
+     "reason": "outside moneyness window [18078.69333, 30131.15556] around first-pass forward 24104.92445"
+    },
+    {
+     "expiry": "2026-11-20",
+     "strike": 17400.0,
+     "reason": "outside moneyness window [18078.69333, 30131.15556] around first-pass forward 24104.92445"
+    },
+    {
+     "expiry": "2026-11-20",
+     "strike": 18000.0,
+     "reason": "outside moneyness window [18078.69333, 30131.15556] around first-pass forward 24104.92445"
+    },
+    {
+     "expiry": "2026-11-20",
+     "strike": 30600.0,
+     "reason": "outside moneyness window [18078.69333, 30131.15556] around first-pass forward 24104.92445"
+    },
+    {
+     "expiry": "2026-11-20",
+     "strike": 31200.0,
+     "reason": "outside moneyness window [18078.69333, 30131.15556] around first-pass forward 24104.92445"
+    }
+   ],
+   "usable": true,
+   "forward": 24104.92444607916,
+   "implied_discount_factor": 0.994465378396,
+   "curve_discount_factor": 0.994465378396,
+   "implied_funding_bp": 1.6e-11,
+   "implied_dividend_yield": 0.0085,
+   "fit_residual_rmse": 3e-12,
+   "max_abs_residual": 6e-12
+  },
+  {
+   "expiry": "2026-12-18",
+   "time": 0.216438356164,
+   "quotes_used": 20,
+   "quotes_dropped": 5,
+   "dropped": [
+    {
+     "expiry": "2026-12-18",
+     "strike": 16800.0,
+     "reason": "outside moneyness window [18117.52019, 30195.86699] around first-pass forward 24156.69359"
+    },
+    {
+     "expiry": "2026-12-18",
+     "strike": 17400.0,
+     "reason": "outside moneyness window [18117.52019, 30195.86699] around first-pass forward 24156.69359"
+    },
+    {
+     "expiry": "2026-12-18",
+     "strike": 18000.0,
+     "reason": "outside moneyness window [18117.52019, 30195.86699] around first-pass forward 24156.69359"
+    },
+    {
+     "expiry": "2026-12-18",
+     "strike": 30600.0,
+     "reason": "outside moneyness window [18117.52019, 30195.86699] around first-pass forward 24156.69359"
+    },
+    {
+     "expiry": "2026-12-18",
+     "strike": 31200.0,
+     "reason": "outside moneyness window [18117.52019, 30195.86699] around first-pass forward 24156.69359"
+    }
+   ],
+   "usable": true,
+   "forward": 24156.693592519816,
+   "implied_discount_factor": 0.991472722128,
+   "curve_discount_factor": 0.991472722128,
+   "implied_funding_bp": -1e-11,
+   "implied_dividend_yield": 0.0095,
+   "fit_residual_rmse": 3e-12,
+   "max_abs_residual": 5e-12
+  },
+  {
+   "expiry": "2027-01-15",
+   "time": 0.293150684932,
+   "quotes_used": 20,
+   "quotes_dropped": 5,
+   "dropped": [
+    {
+     "expiry": "2027-01-15",
+     "strike": 16800.0,
+     "reason": "outside moneyness window [18155.8787, 30259.79784] around first-pass forward 24207.83827"
+    },
+    {
+     "expiry": "2027-01-15",
+     "strike": 17400.0,
+     "reason": "outside moneyness window [18155.8787, 30259.79784] around first-pass forward 24207.83827"
+    },
+    {
+     "expiry": "2027-01-15",
+     "strike": 18000.0,
+     "reason": "outside moneyness window [18155.8787, 30259.79784] around first-pass forward 24207.83827"
+    },
+    {
+     "expiry": "2027-01-15",
+     "strike": 30600.0,
+     "reason": "outside moneyness window [18155.8787, 30259.79784] around first-pass forward 24207.83827"
+    },
+    {
+     "expiry": "2027-01-15",
+     "strike": 31200.0,
+     "reason": "outside moneyness window [18155.8787, 30259.79784] around first-pass forward 24207.83827"
+    }
+   ],
+   "usable": true,
+   "forward": 24207.83827177593,
+   "implied_discount_factor": 0.988512340138,
+   "curve_discount_factor": 0.988512340138,
+   "implied_funding_bp": -0.0,
+   "implied_dividend_yield": 0.01,
+   "fit_residual_rmse": 7e-12,
+   "max_abs_residual": 9e-12
+  },
+  {
+   "expiry": "2027-03-19",
+   "time": 0.465753424658,
+   "quotes_used": 20,
+   "quotes_dropped": 5,
+   "dropped": [
+    {
+     "expiry": "2027-03-19",
+     "strike": 16800.0,
+     "reason": "outside moneyness window [18241.10623, 30401.84372] around first-pass forward 24321.47497"
+    },
+    {
+     "expiry": "2027-03-19",
+     "strike": 17400.0,
+     "reason": "outside moneyness window [18241.10623, 30401.84372] around first-pass forward 24321.47497"
+    },
+    {
+     "expiry": "2027-03-19",
+     "strike": 18000.0,
+     "reason": "outside moneyness window [18241.10623, 30401.84372] around first-pass forward 24321.47497"
+    },
+    {
+     "expiry": "2027-03-19",
+     "strike": 30600.0,
+     "reason": "outside moneyness window [18241.10623, 30401.84372] around first-pass forward 24321.47497"
+    },
+    {
+     "expiry": "2027-03-19",
+     "strike": 31200.0,
+     "reason": "outside moneyness window [18241.10623, 30401.84372] around first-pass forward 24321.47497"
+    }
+   ],
+   "usable": true,
+   "forward": 24321.474974226057,
+   "implied_discount_factor": 0.981968268309,
+   "curve_discount_factor": 0.981968268309,
+   "implied_funding_bp": 5e-12,
+   "implied_dividend_yield": 0.0105,
+   "fit_residual_rmse": 6e-12,
+   "max_abs_residual": 1e-11
+  },
+  {
+   "expiry": "2027-06-18",
+   "time": 0.715068493151,
+   "quotes_used": 20,
+   "quotes_dropped": 5,
+   "dropped": [
+    {
+     "expiry": "2027-06-18",
+     "strike": 16800.0,
+     "reason": "outside moneyness window [18358.37912, 30597.29854] around first-pass forward 24477.83883"
+    },
+    {
+     "expiry": "2027-06-18",
+     "strike": 17400.0,
+     "reason": "outside moneyness window [18358.37912, 30597.29854] around first-pass forward 24477.83883"
+    },
+    {
+     "expiry": "2027-06-18",
+     "strike": 18000.0,
+     "reason": "outside moneyness window [18358.37912, 30597.29854] around first-pass forward 24477.83883"
+    },
+    {
+     "expiry": "2027-06-18",
+     "strike": 30600.0,
+     "reason": "outside moneyness window [18358.37912, 30597.29854] around first-pass forward 24477.83883"
+    },
+    {
+     "expiry": "2027-06-18",
+     "strike": 31200.0,
+     "reason": "outside moneyness window [18358.37912, 30597.29854] around first-pass forward 24477.83883"
+    }
+   ],
+   "usable": true,
+   "forward": 24477.838832222908,
+   "implied_discount_factor": 0.972796764418,
+   "curve_discount_factor": 0.972796764418,
+   "implied_funding_bp": 5e-12,
+   "implied_dividend_yield": 0.011,
+   "fit_residual_rmse": 2e-12,
+   "max_abs_residual": 4e-12
+  },
+  {
+   "expiry": "2027-09-17",
+   "time": 0.964383561644,
+   "quotes_used": 21,
+   "quotes_dropped": 4,
+   "dropped": [
+    {
+     "expiry": "2027-09-17",
+     "strike": 16800.0,
+     "reason": "outside moneyness window [18467.20799, 30778.67998] around first-pass forward 24622.94398"
+    },
+    {
+     "expiry": "2027-09-17",
+     "strike": 17400.0,
+     "reason": "outside moneyness window [18467.20799, 30778.67998] around first-pass forward 24622.94398"
+    },
+    {
+     "expiry": "2027-09-17",
+     "strike": 18000.0,
+     "reason": "outside moneyness window [18467.20799, 30778.67998] around first-pass forward 24622.94398"
+    },
+    {
+     "expiry": "2027-09-17",
+     "strike": 31200.0,
+     "reason": "outside moneyness window [18467.20799, 30778.67998] around first-pass forward 24622.94398"
+    }
+   ],
+   "usable": true,
+   "forward": 24622.94398424562,
+   "implied_discount_factor": 0.963950560806,
+   "curve_discount_factor": 0.963950560806,
+   "implied_funding_bp": -2e-12,
+   "implied_dividend_yield": 0.0115,
+   "fit_residual_rmse": 2e-12,
+   "max_abs_residual": 3e-12
+  },
+  {
+   "expiry": "2027-12-17",
+   "time": 1.213698630137,
+   "quotes_used": 21,
+   "quotes_dropped": 4,
+   "dropped": [
+    {
+     "expiry": "2027-12-17",
+     "strike": 16800.0,
+     "reason": "outside moneyness window [18574.66242, 30957.77071] around first-pass forward 24766.21657"
+    },
+    {
+     "expiry": "2027-12-17",
+     "strike": 17400.0,
+     "reason": "outside moneyness window [18574.66242, 30957.77071] around first-pass forward 24766.21657"
+    },
+    {
+     "expiry": "2027-12-17",
+     "strike": 18000.0,
+     "reason": "outside moneyness window [18574.66242, 30957.77071] around first-pass forward 24766.21657"
+    },
+    {
+     "expiry": "2027-12-17",
+     "strike": 31200.0,
+     "reason": "outside moneyness window [18574.66242, 30957.77071] around first-pass forward 24766.21657"
+    }
+   ],
+   "usable": true,
+   "forward": 24766.216566639836,
+   "implied_discount_factor": 0.955050517034,
+   "curve_discount_factor": 0.955050517034,
+   "implied_funding_bp": -2e-12,
+   "implied_dividend_yield": 0.012,
+   "fit_residual_rmse": 2e-12,
+   "max_abs_residual": 4e-12
+  }
+ ],
+ "forwards": [
+  {
+   "expiry": "2026-10-16",
+   "time": 0.043835616438,
+   "forward": 24033.597012378155,
+   "implied_dividend_yield": 0.008
+  },
+  {
+   "expiry": "2026-11-20",
+   "time": 0.139726027397,
+   "forward": 24104.92444607916,
+   "implied_dividend_yield": 0.0085
+  },
+  {
+   "expiry": "2026-12-18",
+   "time": 0.216438356164,
+   "forward": 24156.693592519816,
+   "implied_dividend_yield": 0.0095
+  },
+  {
+   "expiry": "2027-01-15",
+   "time": 0.293150684932,
+   "forward": 24207.83827177593,
+   "implied_dividend_yield": 0.01
+  },
+  {
+   "expiry": "2027-03-19",
+   "time": 0.465753424658,
+   "forward": 24321.474974226057,
+   "implied_dividend_yield": 0.0105
+  },
+  {
+   "expiry": "2027-06-18",
+   "time": 0.715068493151,
+   "forward": 24477.838832222908,
+   "implied_dividend_yield": 0.011
+  },
+  {
+   "expiry": "2027-09-17",
+   "time": 0.964383561644,
+   "forward": 24622.94398424562,
+   "implied_dividend_yield": 0.0115
+  },
+  {
+   "expiry": "2027-12-17",
+   "time": 1.213698630137,
+   "forward": 24766.216566639836,
+   "implied_dividend_yield": 0.012
+  }
+ ],
+ "dividend_curve_spec": {
+  "id": "NDX_SYN_DIV_IMPLIED",
+  "day_counter": "Actual365Fixed",
+  "interpolator": "Linear",
+  "bootstrap_trait": "InterpolatedZero",
+  "points": [
+   {
+    "point_type": "ZeroRatePoint",
+    "point": {
+     "date": "2026-09-30",
+     "zero_rate": 0.008,
+     "compounding": "Continuous",
+     "frequency": "Annual"
+    }
+   },
+   {
+    "point_type": "ZeroRatePoint",
+    "point": {
+     "date": "2026-10-16",
+     "zero_rate": 0.008,
+     "compounding": "Continuous",
+     "frequency": "Annual"
+    }
+   },
+   {
+    "point_type": "ZeroRatePoint",
+    "point": {
+     "date": "2026-11-20",
+     "zero_rate": 0.0085,
+     "compounding": "Continuous",
+     "frequency": "Annual"
+    }
+   },
+   {
+    "point_type": "ZeroRatePoint",
+    "point": {
+     "date": "2026-12-18",
+     "zero_rate": 0.0095,
+     "compounding": "Continuous",
+     "frequency": "Annual"
+    }
+   },
+   {
+    "point_type": "ZeroRatePoint",
+    "point": {
+     "date": "2027-01-15",
+     "zero_rate": 0.01,
+     "compounding": "Continuous",
+     "frequency": "Annual"
+    }
+   },
+   {
+    "point_type": "ZeroRatePoint",
+    "point": {
+     "date": "2027-03-19",
+     "zero_rate": 0.0105,
+     "compounding": "Continuous",
+     "frequency": "Annual"
+    }
+   },
+   {
+    "point_type": "ZeroRatePoint",
+    "point": {
+     "date": "2027-06-18",
+     "zero_rate": 0.011,
+     "compounding": "Continuous",
+     "frequency": "Annual"
+    }
+   },
+   {
+    "point_type": "ZeroRatePoint",
+    "point": {
+     "date": "2027-09-17",
+     "zero_rate": 0.0115,
+     "compounding": "Continuous",
+     "frequency": "Annual"
+    }
+   },
+   {
+    "point_type": "ZeroRatePoint",
+    "point": {
+     "date": "2027-12-17",
+     "zero_rate": 0.012,
+     "compounding": "Continuous",
+     "frequency": "Annual"
+    }
+   }
+  ],
+  "reference_date": "2026-09-30"
+ }
+}
