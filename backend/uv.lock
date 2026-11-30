@@ -1,5 +1,5 @@
 version = 1
-revision = 3
+revision = 5
 requires-python = ">=3.12"
 resolution-markers = [
     "python_full_version >= '3.15'",
@@ -24,7 +24,7 @@ dev = [
     { name = "pytest-cov", specifier = ">=5.0.0" },
     { name = "quantlib", specifier = "==1.41" },
     { name = "ruff", specifier = ">=0.6.9" },
-    { name = "types-grpcio", specifier = ">=1.0.0" },
+    { name = "types-grpcio", specifier = ">=1.85.0.20261122" },
 ]
 
 [[package]]
@@ -69,8 +69,8 @@ resolution-markers = [
     "python_full_version < '3.13'",
 ]
 dependencies = [
-    { name = "idna", marker = "python_full_version < '3.15'" },
-    { name = "typing-extensions", marker = "python_full_version < '3.13'" },
+    { name = "idna" },
+    { name = "typing-extensions", marker = "python_full_version < '3.13' or python_full_version >= '3.15'" },
 ]
 sdist = { url = "https://files.pythonhosted.org/packages/61/cc/a381afa6efea9f496eff839d4a6a1aed3bfafc7b3ab4b0d1b243a12573dd/anyio-4.14.2.tar.gz", hash = "sha256:cfa139f3ed1a23ee8f88a145ddb5ac7605b8bbfd8592baacd7ce3d8bb4313c7f", size = 260176, upload-time = "2026-07-12T20:29:07.082Z" }
 wheels = [
@@ -85,7 +85,7 @@ resolution-markers = [
     "python_full_version >= '3.15'",
 ]
 dependencies = [
-    { name = "idna", marker = "python_full_version >= '3.15'" },
+    { name = "idna" },
 ]
 sdist = { url = "https://files.pythonhosted.org/packages/a1/98/7e457a3b014976887a050561955c0b76e1e7e2d6e27b78ecef2ef80518f2/anyio-4.16.0.tar.gz", hash = "sha256:59bb03251907983d1603d27c3087ddb1e93299ea2163adcdba37899a4fb12ffb", size = 310971, upload-time = "2026-11-01T11:20:07.282Z" }
 wheels = [
@@ -1177,11 +1177,11 @@ wheels = [
 
 [[package]]
 name = "types-grpcio"
-version = "1.0.0.20260514"
+version = "1.85.0.20261122"
 source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/69/bb/2003878f51c8340167005cbb0aba072ba4cfc7d267bea196c57747663020/types_grpcio-1.0.0.20260514.tar.gz", hash = "sha256:8ecc97bfd2e4b0b4b8ebcaeeacc4f08470074fa53a8236cdfbb1973367476bdc", size = 14733, upload-time = "2026-05-14T05:38:27.61Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/e6/0f/61dc0d3fa50011cfae5a3247ff92558e53925ab1bef9792d061c1d91a481/types_grpcio-1.85.0.20261122.tar.gz", hash = "sha256:2541b5f1093b15649ba6621fa8ebfe18de1c0b6d75c5ebd3529c7d0d359efccf", size = 16156, upload-time = "2026-11-22T08:58:14.928Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/d3/f8/a4761f39bbf0700e32abf7423623e351e0b4a4476647bff8cfba3b4a69ae/types_grpcio-1.0.0.20260514-py3-none-any.whl", hash = "sha256:599a48d37cb9104cf24959fac2852d58cd8155784df3467395f193bfe290903b", size = 15302, upload-time = "2026-05-14T05:38:26.537Z" },
+    { url = "https://files.pythonhosted.org/packages/00/ad/2fe9e5f0ece134e650838f2c3673e6af64c666ab4f8310326566779c0140/types_grpcio-1.85.0.20261122-py3-none-any.whl", hash = "sha256:8e204a0760dbfa41b0b9066abad584027a032cc5930e13a6a772801771c4b942", size = 16101, upload-time = "2026-11-22T08:58:14.116Z" },
 ]
 
 [[package]]
