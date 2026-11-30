@@ -233,8 +233,14 @@ def main() -> None:
         check_against_cpp(args.cpp)
     text = json.dumps(build(), indent=2) + "\n"
     if args.check:
-        if args.out.read_text() != text:
-            sys.exit(f"{args.out} is stale: rerun tools/make_dax_sheet.py")
+        # Run as a script: this directory is on sys.path (tests import the module by path).
+        from _json_compare import first_difference  # noqa: PLC0415
+
+        diff = first_difference(json.loads(args.out.read_text()), json.loads(text))
+        if diff is not None:
+            sys.exit(
+                f"{args.out} is stale: rerun tools/make_dax_sheet.py (first difference: {diff})"
+            )
         print(f"{args.out}: up to date")
         return
     args.out.parent.mkdir(parents=True, exist_ok=True)
