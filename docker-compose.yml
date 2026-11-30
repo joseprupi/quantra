@@ -70,7 +70,7 @@ x-boot-ingest: &boot-ingest
 
 services:
   postgres:
-    image: postgres:16
+    image: postgres:19
     container_name: ${POSTGRES_CONTAINER_NAME:-quantra-postgres}
     environment:
       POSTGRES_DB: quantra
