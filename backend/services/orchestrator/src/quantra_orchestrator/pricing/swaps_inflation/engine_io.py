@@ -131,6 +131,7 @@ from quantra_orchestrator.pricing._translator import (
 )
 from quantra_orchestrator.pricing.concurrency import EngineBatch
 from quantra_orchestrator.pricing.errors import map_generic_translation_error
+from quantra_orchestrator.pricing.swap_ir.engine_io import _decode_leg_flows
 from quantra_orchestrator.pricing.swaps_inflation.errors import (
     SwapInflationCurveResolutionFailedError,
     SwapInflationIndexResolutionFailedError,
@@ -349,7 +350,7 @@ def build_swap_inflation_request_object(
             )
             for trade in trades
         ]
-        request.includeFlows = False
+        request.includeFlows = bool(shared_inputs.get("include_flows"))
         return request
     request_zc = PriceZeroCouponInflationSwapRequestT()
     request_zc.pricing = pricing
@@ -362,7 +363,7 @@ def build_swap_inflation_request_object(
         )
         for trade in trades
     ]
-    request_zc.includeFlows = False
+    request_zc.includeFlows = bool(shared_inputs.get("include_flows"))
     return request_zc
 
 
@@ -661,6 +662,12 @@ def _decode_zciis(response_bytes: bytes, *, expected_count: int) -> list[Inflati
         fixed_leg_bps = float(swap_response.FixedLegBps())
         results.append(
             InflationSwapResult(
+                fixed_leg_flows=_decode_leg_flows(
+                    swap_response.FixedLegFlowsLength, swap_response.FixedLegFlows
+                ),
+                inflation_leg_flows=_decode_leg_flows(
+                    swap_response.InflationLegFlowsLength, swap_response.InflationLegFlows
+                ),
                 npv=npv,
                 fair_rate=fair_rate,
                 fair_spread=None,
@@ -778,6 +785,12 @@ def _decode_yyiis(response_bytes: bytes, *, expected_count: int) -> list[Inflati
         yoy_leg_npv = float(swap_response.YoyLegNpv())
         results.append(
             InflationSwapResult(
+                fixed_leg_flows=_decode_leg_flows(
+                    swap_response.FixedLegFlowsLength, swap_response.FixedLegFlows
+                ),
+                yoy_leg_flows=_decode_leg_flows(
+                    swap_response.YoyLegFlowsLength, swap_response.YoyLegFlows
+                ),
                 npv=npv,
                 fair_rate=fair_rate,
                 fair_spread=fair_spread,

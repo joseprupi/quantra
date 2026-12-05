@@ -28,6 +28,7 @@ export default function SamplingSetupFields({
   const { samplingPreset, setSamplingPreset, outputMode, setOutputMode, strikeAxis, setStrikeAxis, spreadAxisSupported } = config;
   const {
     curveSets,
+    forwardingCurveNote,
     selectedCurveSetId,
     setSelectedCurveSetId,
     floatIndexId,
@@ -87,6 +88,9 @@ export default function SamplingSetupFields({
           {curveSets.length === 0 && (
             <p className="text-xs text-error mt-1">No curve sets loaded. Import or create one to run sampling.</p>
           )}
+          {surfaceType === 'Swaption' && forwardingCurveNote ? (
+            <p role="status" className="text-xs text-warn mt-1" data-testid="sampler-forwarding-note">{forwardingCurveNote}</p>
+          ) : null}
         </div>
         {surfaceType === 'Swaption' ? (
           <div>

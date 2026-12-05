@@ -29,9 +29,13 @@ Safety properties:
   ``"rolled to <date>"``) in the same transaction as the row update;
 * **owner-scoped** — bounded to a single ``owner_uid`` (the bundle's implicit
   ``dev-user``);
-* **complete dates only** — a curve rolls to the latest date on which every
-  series of its family that published in the last month has a value, so a
-  partly published day is never chosen;
+* **one date for everything** — every rolled curve and every example rolls to
+  the same date (:mod:`quantra_common.market_dates`): the latest date on
+  which every loaded curve family (US Treasury; BoE SONIA OIS with
+  ``QUANTRA_BOE_DATA=1``) has a complete set of values. A day one family
+  publishes and the other does not (a UK business day that is a US holiday)
+  is never chosen: a curve of the other family could not price on it. The
+  portal's default As-Of and the end-of-day snapshot use the same date;
 * **idempotent** — an entity already at the target date is not touched (no
   version row either).
 
@@ -50,6 +54,7 @@ from typing import Any, Final
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
+from quantra_common import commodity_examples
 from quantra_common.db import make_app_engine
 from quantra_common.demo_examples import (
     EXTRA_JSON_COLUMNS,
@@ -61,6 +66,8 @@ from quantra_common.demo_examples import (
     roll_json,
 )
 from quantra_common.logging import get_logger
+from quantra_common.market_dates import MarketDataDate, families_in_use
+from quantra_common.market_dates import market_data_date as _market_data_date
 from quantra_common.settings.base import Settings
 
 logger = get_logger(__name__)
@@ -139,27 +146,6 @@ class RollResult:
         }
 
 
-# Latest COMPLETE business day for the target's series family: the most
-# recent date on which every series of the family that published during the
-# month before the family's last date has a value (never roll to a
-# partly published day). Falls back to the plain latest date when no date is
-# complete (for example a family that lost a series for good).
-_LATEST_COMPLETE_DATE_SQL: Final[str] = """
-    WITH fam AS (
-      SELECT canonical_id, as_of::date AS d
-      FROM quote_points
-      WHERE canonical_id LIKE :prefix
-    ), recent AS (
-      SELECT * FROM fam WHERE d >= (SELECT max(d) FROM fam) - 31
-    ), per_day AS (
-      SELECT d, count(DISTINCT canonical_id) AS n FROM recent GROUP BY d
-    )
-    SELECT
-      (SELECT max(d) FROM per_day
-        WHERE n = (SELECT count(DISTINCT canonical_id) FROM recent)) AS complete_date,
-      (SELECT max(d) FROM fam) AS latest_date
-"""
-
 # Registration of seeded entities (see the module docstring). The JSON marker
 # must be present AND a version row must carry a seed/adopt change reason.
 _REGISTER_SQL: Final[str] = """
@@ -202,14 +188,11 @@ _ROLL_CURVE_SQL: Final[str] = """
 """
 
 
-async def _latest_date_for_prefix(md_engine: AsyncEngine, prefix: str) -> date | None:
+async def shared_market_date(md_engine: AsyncEngine) -> MarketDataDate:
+    """The one date curves and examples roll to (see :mod:`quantra_common.market_dates`)."""
+
     async with md_engine.connect() as conn:
-        result = await conn.execute(text(_LATEST_COMPLETE_DATE_SQL), {"prefix": f"{prefix}%"})
-        row = result.mappings().one_or_none()
-    if row is None:
-        return None
-    latest: date | None = row["complete_date"] or row["latest_date"]
-    return latest
+        return await _market_data_date(conn, families_in_use())
 
 
 async def _register(
@@ -306,9 +289,12 @@ async def roll_curve_dates(
     seeded ``reference_date`` (or the last successful roll) persists.
     """
 
+    shared = await shared_market_date(md_engine)
     results: list[RollResult] = []
     for target in targets:
-        latest = await _latest_date_for_prefix(md_engine, target.series_prefix)
+        # A curve whose family has data rolls to the shared date (not to its
+        # own latest day: that day may not price the other families' curves).
+        latest = shared.as_of if target.series_prefix in shared.families else None
         updated = 0
         if latest is not None:
             updated = await _bump_curve(
@@ -339,16 +325,10 @@ async def roll_curve_dates(
 #
 # The example entities ``seed_reference_entities.py --examples`` plants carry a
 # ``seed_example`` marker (see ``quantra_common.demo_examples``) and are
-# registered with role ``example``. They roll to
-# the date the portal defaults its As-Of to: the latest BoE SONIA OIS date
-# (``GBP.RATES.BOE.OIS.``) when the Bank of England feeds are on, else the
-# latest US Treasury date (``USD.RATES.UST.OFFICIAL.``, loaded by default),
-# falling back to the latest date of any series.
-EXAMPLE_DATE_PREFIXES: Final[tuple[str, ...]] = (
-    "GBP.RATES.BOE.OIS.",
-    "USD.RATES.UST.OFFICIAL.",
-    "",
-)
+# registered with role ``example``. They roll to the shared market-data date
+# (``quantra_common.market_dates``), the date the portal defaults its As-Of to.
+# No curve family has data (the feeds did not load): nothing moves, the
+# examples keep their seeded date (and the portal's As-Of follows them).
 
 
 @dataclass(slots=True)
@@ -367,13 +347,9 @@ class ExampleRollResult:
 
 
 async def latest_example_date(md_engine: AsyncEngine) -> date | None:
-    """The date the examples roll to (first prefix with any data)."""
+    """The date the examples roll to (``None``: no curve family has data)."""
 
-    for prefix in EXAMPLE_DATE_PREFIXES:
-        latest = await _latest_date_for_prefix(md_engine, prefix)
-        if latest is not None:
-            return latest
-    return None
+    return (await shared_market_date(md_engine)).as_of
 
 
 async def _roll_example_table(
@@ -465,6 +441,9 @@ async def roll_seed_examples(
             updated[table] = await _roll_example_table(
                 app_engine, table=table, owner_uid=owner_uid, target=target
             )
+        updated.update(
+            await roll_commodity_examples(app_engine=app_engine, owner_uid=owner_uid, target=target)
+        )
     logger.info(
         "md_ingester.roll_seed_examples",
         owner_uid=owner_uid,
@@ -472,6 +451,127 @@ async def roll_seed_examples(
         updated=updated,
     )
     return ExampleRollResult(target_date=target, updated=updated)
+
+
+# --- Rolling commodity examples (the example books' commodity market) ------
+#
+# ``quantra_common.commodity_examples``: a synthetic futures curve and swaps the
+# seeds create with ``X-Change-Reason`` ROLLING_REASON. Registered here (role
+# ``commodity_example``) and rebuilt at the target date: the curve's months,
+# last trading dates and prices; the swaps' periods (same number of months,
+# starting the month after the date).
+
+_REGISTER_COMMODITY_SQL: Final[str] = """
+    INSERT INTO managed_entities (entity_type, entity_id, owner_uid, role)
+    SELECT :table, t.id, t.owner_uid, :role
+    FROM {table} AS t
+    WHERE t.owner_uid = :owner_uid
+      AND t.deleted_at IS NULL
+      AND EXISTS (
+        SELECT 1 FROM entity_versions AS v
+        WHERE v.entity_type = :table AND v.entity_id = t.id
+          AND v.change_type = 'create' AND v.change_reason = :reason
+      )
+    ON CONFLICT DO NOTHING
+"""
+
+
+async def _registered_rows(
+    conn: AsyncConnection, *, table: str, columns: str, owner_uid: str
+) -> list[dict[str, Any]]:
+    await conn.execute(
+        text(_REGISTER_COMMODITY_SQL.format(table=table)),
+        {
+            "table": table,
+            "role": commodity_examples.ROLLING_ROLE,
+            "owner_uid": owner_uid,
+            "reason": commodity_examples.ROLLING_REASON,
+        },
+    )
+    rows = await conn.execute(
+        text(
+            f"SELECT t.id::text AS id, {columns} FROM {table} AS t "  # noqa: S608 # nosec B608
+            "JOIN managed_entities AS m ON m.entity_type = :table AND m.entity_id = t.id "
+            "AND m.role = :role WHERE t.owner_uid = :owner_uid AND t.deleted_at IS NULL "
+            "FOR UPDATE OF t"
+        ),
+        {"table": table, "role": commodity_examples.ROLLING_ROLE, "owner_uid": owner_uid},
+    )
+    return [dict(r) for r in rows.mappings().all()]
+
+
+async def roll_commodity_examples(
+    *, app_engine: AsyncEngine, owner_uid: str, target: date
+) -> dict[str, int]:
+    """Rebuild the rolling commodity curve(s) and swaps at ``target`` (idempotent)."""
+
+    updated = {"commodity_curves": 0, "commodity_swaps": 0}
+    async with app_engine.begin() as conn:
+        for row in await _registered_rows(
+            conn,
+            table="commodity_curves",
+            columns="t.as_of_date, t.contract",
+            owner_uid=owner_uid,
+        ):
+            if row["as_of_date"] == target:
+                continue
+            fresh = commodity_examples.rolled_curve(target)["contract"]
+            contract = {**(row["contract"] or {}), "months": fresh["months"], "fixings": []}
+            snapshot = (
+                await conn.execute(
+                    text(
+                        "UPDATE commodity_curves AS t SET as_of_date = :d, "
+                        "contract = CAST(:c AS jsonb) WHERE t.id = CAST(:id AS uuid) "
+                        "RETURNING to_jsonb(t.*) - 'owner_uid' AS snapshot"
+                    ),
+                    {"d": target, "c": json.dumps(contract), "id": row["id"]},
+                )
+            ).scalar_one()
+            await _append_version(
+                conn,
+                table="commodity_curves",
+                entity_id=row["id"],
+                snapshot=snapshot,
+                owner_uid=owner_uid,
+                target=target,
+            )
+            updated["commodity_curves"] += 1
+        for row in await _registered_rows(
+            conn, table="commodity_swaps", columns="t.leg1, t.leg2", owner_uid=owner_uid
+        ):
+            leg1, leg2 = row["leg1"], row["leg2"]
+            if not isinstance(leg1, dict) or not isinstance(leg2, dict):
+                continue
+            new1, new2, start, end = commodity_examples.rolled_legs(leg1, leg2, target)
+            if new1 == leg1 and new2 == leg2:
+                continue
+            snapshot = (
+                await conn.execute(
+                    text(
+                        "UPDATE commodity_swaps AS t SET leg1 = CAST(:l1 AS jsonb), "
+                        "leg2 = CAST(:l2 AS jsonb), start_date = :s, maturity_date = :e "
+                        "WHERE t.id = CAST(:id AS uuid) "
+                        "RETURNING to_jsonb(t.*) - 'owner_uid' AS snapshot"
+                    ),
+                    {
+                        "l1": json.dumps(new1),
+                        "l2": json.dumps(new2),
+                        "s": start,
+                        "e": end,
+                        "id": row["id"],
+                    },
+                )
+            ).scalar_one()
+            await _append_version(
+                conn,
+                table="commodity_swaps",
+                entity_id=row["id"],
+                snapshot=snapshot,
+                owner_uid=owner_uid,
+                target=target,
+            )
+            updated["commodity_swaps"] += 1
+    return updated
 
 
 def build_app_rw_engine(settings: Settings | None = None) -> AsyncEngine:
@@ -484,7 +584,6 @@ __all__ = [
     "ADOPT_CHANGE_REASON",
     "DEFAULT_ROLL_OWNER_UID",
     "DEFAULT_ROLL_TARGETS",
-    "EXAMPLE_DATE_PREFIXES",
     "ROLL_ACTOR",
     "SEED_CHANGE_REASON",
     "ExampleRollResult",
@@ -492,6 +591,8 @@ __all__ = [
     "RollTarget",
     "build_app_rw_engine",
     "latest_example_date",
+    "roll_commodity_examples",
     "roll_curve_dates",
     "roll_seed_examples",
+    "shared_market_date",
 ]

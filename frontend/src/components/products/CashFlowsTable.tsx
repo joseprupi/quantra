@@ -39,8 +39,19 @@ interface CashFlowsTableProps {
 }
 
 /** Cash flows with readable headers, units in the header, and a CSV download of the raw values. */
+/**
+ * The value of a flow in a column. A coupon without a fixing date is not
+ * indexed (a fixed coupon): the API fills its index fixing and spread with
+ * 0, which are not values, so they read as empty.
+ */
+export function flowValue(f: Record<string, unknown>, key: string): unknown {
+  if ((key === 'index_fixing' || key === 'spread') && 'fixing_date' in f && (f.fixing_date === null || f.fixing_date === '')) return undefined;
+  return f[key];
+}
+
 export default function CashFlowsTable({ flows, columns = SWAP_FLOW_COLUMNS, fileName }: CashFlowsTableProps) {
-  const shown = columns.filter(c => flows.some(f => f[c.key] !== undefined && f[c.key] !== null && f[c.key] !== ''));
+  const has = (v: unknown) => v !== undefined && v !== null && v !== '';
+  const shown = columns.filter(c => flows.some(f => has(flowValue(f, c.key))));
   if (flows.length === 0) return <p className="text-xs text-fg-muted py-2">No cash flows returned.</p>;
   return (
     <div>
@@ -51,7 +62,7 @@ export default function CashFlowsTable({ flows, columns = SWAP_FLOW_COLUMNS, fil
             downloadCsv(
               `${fileName}.csv`,
               shown.map(c => c.key),
-              flows.map(f => shown.map(c => f[c.key])),
+              flows.map(f => shown.map(c => flowValue(f, c.key))),
             )
           }
           className="px-3 py-1.5 text-xs border border-line-strong rounded-lg hover:bg-surface-sunken"
@@ -75,7 +86,7 @@ export default function CashFlowsTable({ flows, columns = SWAP_FLOW_COLUMNS, fil
               <tr key={i} className="border-t border-line-subtle">
                 {shown.map(c => (
                   <td key={c.key} className={`py-1 px-1 whitespace-nowrap ${c.kind === 'date' || c.kind === 'text' ? 'text-left' : 'text-right'}`}>
-                    {cell(f[c.key], c)}
+                    {cell(flowValue(f, c.key), c)}
                   </td>
                 ))}
               </tr>

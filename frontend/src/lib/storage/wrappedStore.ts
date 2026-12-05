@@ -106,6 +106,12 @@ export interface SaveOptions {
   changeReason?: string;
 }
 
+/** A trade record that was soft-deleted (the page of a deleted trade). */
+export interface DeletedStoredEntry<R> {
+  entry: StoredEntry<R>;
+  deletedAt: string | null;
+}
+
 /** Progress of a bulk read or delete (`done` of `total` when the server counts). */
 export interface BulkProgress {
   done: number;
@@ -123,6 +129,11 @@ export interface WrappedStore<R> {
   getRequestById(id: string): Promise<R | null>;
   /** One trade record by its server row id. */
   getByUuid(uuid: string): Promise<StoredEntry<R> | null>;
+  /**
+   * A soft-deleted trade record by its route key (local id) or row id, with
+   * when it was deleted; null when no deleted record has that id.
+   */
+  findDeleted?(id: string): Promise<DeletedStoredEntry<R> | null>;
   save(request: R, opts?: SaveOptions): Promise<string>;
   delete(id: string): Promise<void>;
   clear(opts?: { onProgress?: (p: BulkProgress) => void }): Promise<void>;
@@ -322,6 +333,20 @@ export function createWrappedStore<R>(opts: WrappedStoreOptions<R>): WrappedStor
     return null;
   }
 
+  async function findDeleted(id: string): Promise<DeletedStoredEntry<R> | null> {
+    const isUuid = UUID_RE.test(id);
+    // The row name is the local id, so `q` finds the record; a row id is
+    // matched on the page of the most recently deleted rows.
+    const res = await client.list({ limit: 50, offset: 0, deleted: 'only', fields: 'full', ...(isUuid ? { sort: '-updated_at' } : { q: id }) });
+    if (!res.ok) return null;
+    for (const row of ((res.data as RawPage).items ?? []) as Array<Record<string, unknown>>) {
+      const entry = entryFromRow<R>(row);
+      if (!entry || (entry.id !== id && entry.recordUuid !== id)) continue;
+      return { entry, deletedAt: typeof row.deleted_at === 'string' ? row.deleted_at : null };
+    }
+    return null;
+  }
+
   async function getById(id: string): Promise<StoredEntry<R> | null> {
     const known = memo.get(id);
     if (known) return known;
@@ -364,6 +389,8 @@ export function createWrappedStore<R>(opts: WrappedStoreOptions<R>): WrappedStor
     getById,
 
     getByUuid,
+
+    findDeleted,
 
     async getRequestById(id: string) {
       const entry = await getById(id);

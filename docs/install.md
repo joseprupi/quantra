@@ -58,9 +58,16 @@ Postgres images are pulled.
    series (USD Treasury, and GBP SONIA OIS with `QUANTRA_BOE_DATA=1`) and, with `QUANTRA_SEED_EXAMPLES=1`
    (the default), example curves, surfaces, a credit curve, models and one
    trade per product, all named `Example · ...`.
-4. `roll-dates` moves those curves to the latest ingested business day.
+4. `roll-dates` moves those curves and the examples to one date: the latest
+   day on which every loaded curve feed has a complete set of values. With no
+   curve data (feeds down) nothing moves and the examples keep their seeded
+   date; the portal's default As-Of follows them
+   (`GET /v1/market-data/default-as-of`).
 5. `seed-option-sheets` adds two published option sheets and generates five
-   synthetic ones.
+   synthetic ones on the USD Treasury curve. When the Treasury feed did not
+   load, the generated sheets cannot be priced: the one-shot prints
+   `INCOMPLETE: ...` with the commands to run once the feed is back and exits
+   with code 3 (`Exited (3)` in `docker compose ps -a`).
 6. The `ofelia` sidecar refreshes the feeds every day (times in UTC) and
    rolls the curves forward.
 

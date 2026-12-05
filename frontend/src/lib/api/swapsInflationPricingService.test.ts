@@ -146,6 +146,19 @@ describe('swapsInflationPricingService — 9-row unit matrix', () => {
     expect(mapped.inflation_leg_flows).toBeUndefined();
   });
 
+  it('mapSwapsInflationOrchResult: typed flow fields (include_flows) win over extras', () => {
+    const flow = { payment_date: '2031-12-05', amount: 1000, present_value: 900, discount: 0.9 };
+    const mapped = mapSwapsInflationOrchResult({
+      npv: 1,
+      swap_kind: 'zero_coupon',
+      fixed_leg_flows: [flow],
+      inflation_leg_flows: [{ ...flow, amount: 1100 }],
+      extras: { fixed_leg_flows: [] },
+    } as never);
+    expect(mapped.fixed_leg_flows).toEqual([flow]);
+    expect((mapped.inflation_leg_flows as Array<{ amount: number }>)[0].amount).toBe(1100);
+  });
+
   // Row 7: mapSwapsInflationOrchResult — YYIIS shape (yoy_leg_*; no inflation_leg_*)
   it('mapSwapsInflationOrchResult: YYIIS shape — yoy_leg_* populated; swap_kind echoed', () => {
     const mapped = mapSwapsInflationOrchResult({
@@ -323,6 +336,16 @@ describe('buildSwapsInflationPriceBody — arm selection', () => {
     expect(body.swap).toBeUndefined();
     expect(body.curves).toBeUndefined();
     expect(body.inflation_index).toBeUndefined();
+  });
+
+  it('include_flows is forwarded on both arms', () => {
+    expect(buildSwapsInflationPriceBody({ swap_id: 'u1', as_of: '2026-12-03', include_flows: true }, '2026-12-03')).toEqual({
+      swap_id: 'u1',
+      as_of: '2026-12-03',
+      include_flows: true,
+    });
+    const inline = { swap: { swaps: [] }, curves: [], inflation_index: {}, as_of: '2026-12-03', include_flows: false };
+    expect(buildSwapsInflationPriceBody(inline, '2026-12-03')).toBe(inline);
   });
 
   it('saved swap_id + snapshot_id → snapshot pin forwarded', () => {

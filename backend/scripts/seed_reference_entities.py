@@ -88,6 +88,7 @@ from typing import Any
 
 import httpx
 
+from quantra_common import commodity_examples
 from quantra_common.demo_examples import (
     MARKER_COLUMNS,
     SEED_MARKER_KEY,
@@ -1721,9 +1722,53 @@ class Seeder:
                 path, {"name": name, "request": request}, f"trade:{name}"
             )
         await self.seed_portal_rows(ids, trades)
-        commodity_ids = await self.seed_commodity_examples()
-        await self.seed_portfolio_examples(ids, trades, commodity_ids)
+        await self.seed_commodity_examples()
+        rolling_ids = await self.seed_rolling_commodity_examples(ids["usd_disc"])
+        await self.seed_portfolio_examples(ids, trades, rolling_ids)
         return ids
+
+    async def seed_rolling_commodity_examples(self, usd_discount_id: str) -> dict[str, str]:
+        """The rolling commodity market of the example books (idempotent by name).
+
+        A synthetic futures curve and three fixed vs front-month swaps built
+        for the examples' date by ``quantra_common.commodity_examples``; the
+        ``roll-curve-dates`` job rebuilds them at the shared market-data date
+        (registered by their creation reason, ``ROLLING_REASON``). Discounted
+        on the example USD SOFR curve. Returns swap name -> id.
+        """
+
+        headers = {"X-Change-Reason": commodity_examples.ROLLING_REASON}
+
+        async def ensure(path: str, payload: dict[str, Any], label: str) -> str:
+            existing = await self._existing_ids(path, payload["name"])
+            if payload["name"] in existing:
+                self.skipped.append(label)
+                return existing[payload["name"]]
+            resp = await self.client.post(path, json=payload, headers=headers)
+            if resp.status_code != HTTPStatus.CREATED:
+                raise RuntimeError(f"{label}: POST {path} -> {resp.status_code}: {resp.text[:300]}")
+            self.created.append(label)
+            return str(resp.json()["id"])
+
+        curve = commodity_examples.rolled_curve(EXAMPLE_ANCHOR)
+        curve_id = await ensure("/v1/commodity-curves", curve, f"commodity_curve:{curve['name']}")
+        swaps: dict[str, str] = {}
+        for name, months, price, quantity, receive in commodity_examples.SWAP_RECIPES:
+            leg1, leg2 = commodity_examples.swap_legs(
+                as_of=EXAMPLE_ANCHOR,
+                months=months,
+                fixed_price=price,
+                quantity=quantity,
+                curve_id=curve_id,
+                discount_curve_id=usd_discount_id,
+                receive_fixed=receive,
+            )
+            swaps[name] = await ensure(
+                "/v1/commodity-swaps",
+                {"name": name, "leg1": leg1, "leg2": leg2},
+                f"commodity_swap:{name}",
+            )
+        return swaps
 
     async def seed_portfolio_examples(
         self,
@@ -1735,7 +1780,8 @@ class Seeder:
 
         ``Example · Rates desk`` (EUR) holds ``Example · EUR`` (the example
         trades, one per product) and ``Example · Commodities`` (USD, the
-        commodity example swaps). ``Example · EOD <date>`` pins every market
+        rolling commodity swaps: the engine's dated commodity examples price at
+        2026-11-13 only, so they stay out of the books). ``Example · EOD <date>`` pins every market
         object at its current version, dated the example curves' reference date
         (later date rolls do not change it: that is the point of a snapshot).
         """
@@ -1749,16 +1795,9 @@ class Seeder:
                 record = await self._trade_record_id(path, ids[f"trade:{name}"])
                 refs.append((_PRODUCT_KIND_BY_PATH[path], record))
         await self._ensure_positions(eur, refs)
-        swaps: dict[str, str] = {}
-        for name in commodity_ids:
-            swaps.update(await self._existing_ids("/v1/commodity-swaps", name))
         await self._ensure_positions(
             commodities,
-            [
-                ("commodity_swaps", tid)
-                for name, tid in sorted(commodity_ids.items())
-                if swaps.get(name) == tid
-            ],
+            [("commodity_swaps", tid) for _name, tid in sorted(commodity_ids.items())],
         )
         await self._ensure_example_snapshot(ids["eur_disc"])
 

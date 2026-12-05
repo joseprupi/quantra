@@ -306,6 +306,7 @@ async def price_swap_inflation(
         # reads (the ZCIIS-vs-YYIIS RPC discriminator).
         shared_inputs: dict[str, Any] = {
             "swap_kind": assembled.swap_kind,
+            "include_flows": payload.include_flows,
         }
 
         # wrap the engine so the EXACT FlatBuffers bytes handed to the

@@ -7,7 +7,7 @@ import { Card } from '../../../../components/ui/Field';
 import type { ErrorBucket } from '../../../../lib/api/runs';
 import type { ScenarioRefusal } from '../../../../lib/api/sensitivities';
 import { productLabel } from '../../../../lib/portfolio/products';
-import { sortErrorBuckets } from '../RunErrorsTab';
+import { BucketReason, sortErrorBuckets } from '../RunErrorsTab';
 import { ResultStatusChip } from '../resultUi';
 import { TH } from './sensitivityUi';
 import { plainReason } from '../../../../lib/portfolio/plainReasons';
@@ -143,7 +143,9 @@ export default function SensitivityRefusalsTab({
                     <td className="px-3 py-2">
                       <ResultStatusChip status={e.status} />
                     </td>
-                    <Reason code={e.code} message={e.sample_message} technical={technical} status={e.status} />
+                    <td className="max-w-xl px-3 py-2 text-sm text-fg" data-testid="reason">
+                      <BucketReason bucket={e} technical={technical} />
+                    </td>
                     <td className="px-3 py-2 text-right tabular-nums text-fg">{e.count.toLocaleString('en-US')}</td>
                   </tr>
                 ))}

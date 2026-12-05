@@ -24,9 +24,10 @@ export function mapSwapsInflationOrchResult(r: InflationSwapResultSchema): Recor
     yoy_leg_bps:         r.yoy_leg_bps         ?? undefined,
     yoy_leg_npv:         r.yoy_leg_npv         ?? undefined,
     swap_kind:           r.swap_kind,
-    fixed_leg_flows:     ex.fixed_leg_flows,
-    inflation_leg_flows: ex.inflation_leg_flows,
-    yoy_leg_flows:       ex.yoy_leg_flows,
+    // Typed fields when the request set include_flows; older backends put them in extras.
+    fixed_leg_flows:     r.fixed_leg_flows ?? ex.fixed_leg_flows,
+    inflation_leg_flows: r.inflation_leg_flows ?? ex.inflation_leg_flows,
+    yoy_leg_flows:       r.yoy_leg_flows ?? ex.yoy_leg_flows,
   };
 }
 
@@ -75,6 +76,7 @@ export function buildSwapsInflationPriceBody(request: unknown, asOf: string): Re
     if (typeof req.market_snapshot_id === 'string' && req.market_snapshot_id.length > 0) {
       body.market_snapshot_id = req.market_snapshot_id;
     }
+    if (typeof req.include_flows === 'boolean') body.include_flows = req.include_flows;
     return body;
   }
 

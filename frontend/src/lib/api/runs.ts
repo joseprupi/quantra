@@ -46,7 +46,13 @@ export const MAX_CONCURRENCY = 64;
 type Schemas = components['schemas'];
 
 export type RunConfig = Schemas['RunConfig'];
-export type RunProgress = Required<Schemas['RunProgress']>;
+/**
+ * Positions valued once (the base valuation) are always present; the
+ * `scenario_*` / `overall_*` counts cover the scenario passes of a
+ * sensitivity run (absent on older backends).
+ */
+export type RunProgress = Required<Pick<Schemas['RunProgress'], 'total' | 'done' | 'priced' | 'refused' | 'failed' | 'timed_out'>> &
+  Pick<Schemas['RunProgress'], 'scenarios' | 'scenario_total' | 'scenario_done' | 'overall_total' | 'overall_done'>;
 export type ProductTiming = Schemas['ProductTiming'];
 export type RunConcurrency = Schemas['RunConcurrency'];
 export type ConcurrencyAdjustment = Schemas['ConcurrencyAdjustment'];
@@ -179,10 +185,25 @@ export function isActive(status: RunStatus | string | undefined): boolean {
   return status === 'queued' || status === 'running';
 }
 
-/** done / total in [0, 1] (0 when nothing is planned yet). */
+/**
+ * Every valuation of the run: the base valuation plus, on a sensitivity run,
+ * each position under each scenario (`overall_*`). Falls back to the base
+ * counts when the backend sends no overall figures.
+ */
+export function overallProgress(p: Partial<RunProgress> | undefined | null): { done: number; total: number; scenarios: number } {
+  if (!p) return { done: 0, total: 0, scenarios: 0 };
+  const scenarios = p.scenarios ?? 0;
+  if (typeof p.overall_total === 'number' && p.overall_total > 0) {
+    return { done: Math.min(p.overall_done ?? 0, p.overall_total), total: p.overall_total, scenarios };
+  }
+  return { done: p.done ?? 0, total: p.total ?? 0, scenarios };
+}
+
+/** Overall done / total in [0, 1] (0 when nothing is planned yet). */
 export function progressFraction(p: RunProgress | undefined): number {
-  if (!p || !p.total) return 0;
-  return Math.max(0, Math.min(1, p.done / p.total));
+  const { done, total } = overallProgress(p);
+  if (!total) return 0;
+  return Math.max(0, Math.min(1, done / total));
 }
 
 /** Wall time in ms: the run's own figure, else elapsed since start (a running run). */

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { plainReason, plainRunFailure } from './plainReasons';
+import { plainReason, plainRunFailure, plainCause } from './plainReasons';
 import { readShowTechnicalDetails, TECHNICAL_DETAILS_KEY, writeShowTechnicalDetails } from './technicalDetails';
 
 describe('plainReason', () => {
@@ -51,5 +51,42 @@ describe('Show technical details', () => {
     expect(readShowTechnicalDetails()).toBe(true);
     writeShowTechnicalDetails(false);
     expect(readShowTechnicalDetails()).toBe(false);
+  });
+});
+
+describe('plain sentence from the structured cause', () => {
+  it('names the dated market object and both dates', () => {
+    const cause = { type: 'market_object_dated', object_kind: 'commodity_curve', object_name: 'Example · SYN_CL futures', date: '2026-11-13', as_of: '2026-12-04', relation: 'differs' } as const;
+    expect(plainReason('pricing_as_of_mismatch', null, null, cause).text).toBe(
+      'The commodity curve “Example · SYN_CL futures” is dated 2026-11-13 and prices only on that date; the valuation date is 2026-12-04: value on 2026-11-13, or rebuild it for 2026-12-04.',
+    );
+    expect(plainCause({ ...cause, relation: 'before', object_kind: 'curve', object_name: 'EUR ESTR' })?.text).toContain('after the valuation date 2026-12-04');
+  });
+
+  it('names the object the snapshot does not hold', () => {
+    const t = plainCause({ type: 'market_object_missing', object_kind: 'index', object_name: 'Example · Euribor 6M', where: 'snapshot', snapshot_id: 's1' });
+    expect(t?.text).toBe('The snapshot does not hold the index “Example · Euribor 6M” this trade uses: build a snapshot that includes it, or value without the snapshot.');
+    expect(t?.specific).toBe(true);
+  });
+
+  it('quotes the engine text verbatim', () => {
+    const t = plainCause({ type: 'engine_refused', engine_message: 'time (7.53889) is past max curve time (7.28611)' });
+    expect(t?.text).toBe('The pricing engine refused this trade: “time (7.53889) is past max curve time (7.28611)”. Check the trade and the market data it uses.');
+  });
+
+  it('missing quote and fixing name the id and the date', () => {
+    expect(plainCause({ type: 'quote_missing', quote_id: 'USD.IRS.5Y', date: '2026-12-03', more: 2 })?.text).toBe(
+      'Market quote USD.IRS.5Y has no value on 2026-12-03 (and 2 other quotes): add it in the Quote Book, or value on another date.',
+    );
+    expect(plainCause({ type: 'fixing_missing', index: 'EURIBOR_6M', date: '2026-12-01' })?.text).toContain('No fixing for EURIBOR 6M on 2026-12-01');
+  });
+
+  it('snapshot item after its date; other and unknown fall back to the code', () => {
+    expect(plainCause({ type: 'snapshot_item_after_as_of', object_kind: 'curve', object_name: 'EUR ESTR', field: 'reference_date', date: '2026-12-04', as_of: '2026-11-12' })?.text).toBe(
+      'The curve “EUR ESTR” is dated 2026-12-04 (reference date), after the snapshot\'s date 2026-11-12: trades that read it can be refused on this snapshot.',
+    );
+    expect(plainCause({ type: 'other' })).toBeNull();
+    expect(plainReason('missing_trade_fields', null, 'notional', { type: 'other' }).text).toContain('notional');
+    expect(plainCause(null)).toBeNull();
   });
 });

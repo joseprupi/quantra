@@ -106,3 +106,69 @@ def test_latest_date_requires_auth() -> None:
     with client:
         resp = client.get("/v1/market-data/latest-date")
     assert resp.status_code == 401, resp.text
+
+
+# --- /v1/market-data/default-as-of -----------------------------------------
+
+
+def _default_build(
+    *, complete: dict[str, list[date]], anchor: str | None
+) -> tuple[TestClient, FakeEngine, FakeEngine]:
+    md = FakeEngine()
+    md.set_handler(
+        lambda sql, params: (
+            [{"d": d} for d in complete.get(params.get("prefix", "").rstrip("%"), [])]
+            if "per_day" in sql
+            else []
+        )
+    )
+    app_ro = FakeEngine()
+    app_ro.set_handler(lambda sql, params: [{"anchor": anchor}] if "seed_example" in sql else [])
+    app = create_app(
+        _settings(bypass=True),
+        md_rw_engine=md,  # type: ignore[arg-type]
+        app_ro_engine=app_ro,  # type: ignore[arg-type]
+    )
+    return TestClient(app, raise_server_exceptions=False), md, app_ro
+
+
+def test_default_as_of_skips_a_us_holiday_with_boe_on(monkeypatch: Any) -> None:
+    monkeypatch.setenv("QUANTRA_BOE_DATA", "1")
+    client, _, _ = _default_build(
+        complete={
+            "GBP.RATES.BOE.OIS.": [date(2026, 11, 26), date(2026, 11, 25)],
+            "USD.RATES.UST.OFFICIAL.": [date(2026, 11, 25)],
+        },
+        anchor=None,
+    )
+    with client:
+        body = client.get("/v1/market-data/default-as-of").json()
+    assert body["as_of"] == "2026-11-25"
+    assert body["source"] == "market_data"
+    assert body["families"] == {
+        "GBP.RATES.BOE.OIS.": "2026-11-26",
+        "USD.RATES.UST.OFFICIAL.": "2026-11-25",
+    }
+
+
+def test_default_as_of_follows_the_examples_when_no_feed_loaded(monkeypatch: Any) -> None:
+    monkeypatch.delenv("QUANTRA_BOE_DATA", raising=False)
+    client, _, app_ro = _default_build(complete={}, anchor="2025-01-15")
+    with client:
+        body = client.get("/v1/market-data/default-as-of").json()
+    assert body == {
+        "as_of": "2025-01-15",
+        "source": "examples",
+        "market_data_date": None,
+        "examples_date": "2025-01-15",
+        "families": {},
+    }
+    assert app_ro.recordings[0].params == {"uid": "dev-user"}
+
+
+def test_default_as_of_is_null_with_nothing() -> None:
+    client, _, _ = _default_build(complete={}, anchor=None)
+    with client:
+        body = client.get("/v1/market-data/default-as-of").json()
+    assert body["as_of"] is None
+    assert body["source"] is None

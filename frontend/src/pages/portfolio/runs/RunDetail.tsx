@@ -6,6 +6,7 @@
 // sub-book / currency) and Not valued (the reasons in plain words). With
 // "Show technical details" on, a last tab Diagnostics shows how the run was
 // executed. Actions: Cancel, Rerun not valued, Export CSV.
+import SnapshotWarnings from './SnapshotWarnings';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import NotFoundState from '../../../components/entity/NotFoundState';
@@ -301,6 +302,7 @@ function ValuationRunDetail({ id, polling }: { id: string | undefined; polling: 
             </div>
           ) : null}
 
+          <SnapshotWarnings warnings={run.snapshot_warnings} technical={technical} />
           <section className="mb-5 rounded-xl border border-line bg-surface-raised p-5" aria-label="Run figures" data-testid="run-kpis">
             <div className="mb-4">
               <RunProgressBar progress={run.progress} status={run.status} unit={progressUnit(run)[1]} />

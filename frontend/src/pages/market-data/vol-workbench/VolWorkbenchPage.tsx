@@ -99,7 +99,7 @@ export default function VolWorkbench() {
     setShowSurfaceList,
     listNotice,
   } = selection;
-  const pricing = useVolPricingInputs({ selectedSurfaceShape: selectedSurface?.base?.shape });
+  const pricing = useVolPricingInputs({ selectedSurfaceShape: selectedSurface?.base?.shape, swaption: surfaceType === 'Swaption' });
   const quoteIdOptions = useQuoteIdOptions();
   const config = useSamplerConfig({ surfaceType, selectedSurface, volSurfaces, volId: selection.volId });
   const { outputMode, setOutputMode, strikeAxis, setStrikeAxis, spreadAxisSupported } = config;

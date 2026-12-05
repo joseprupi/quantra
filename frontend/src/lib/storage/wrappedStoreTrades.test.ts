@@ -19,7 +19,12 @@ function table() {
       rows.set(id, row);
       return ok(row);
     },
-    async list() { return ok({ items: live(), page: { has_more: false } }); },
+    async list(p?: { deleted?: string; q?: string }) {
+      if (p?.deleted !== 'only') return ok({ items: live(), page: { has_more: false } });
+      const q = (p.q ?? '').toLowerCase();
+      const gone = Array.from(rows.values()).filter(r => r.deleted && (!q || r.name.toLowerCase().includes(q)));
+      return ok({ items: gone.map(r => ({ ...r, deleted_at: '2026-12-01T10:00:00Z' })), page: { has_more: false } });
+    },
     async get(id: string) { const r = rows.get(id); return r && !r.deleted ? ok(r) : fail(404, 'not_found', 'not found'); },
     async patch(id: string, body: any) {
       const r = rows.get(id);
@@ -62,6 +67,7 @@ import {
   newTradeId,
   ownedPlaceholder,
   restoreDeletedTrade,
+  restoreTradeByUuid,
   saveTrade,
 } from './wrappedStoreTrades';
 
@@ -200,6 +206,25 @@ describe('trade lifecycle', () => {
     expect(await store.getById(id)).not.toBeNull();
     expect((await product.t.get(pricedId)).ok).toBe(true);
     expect(Array.from(credit.t.rows.values()).every(r => !r.deleted)).toBe(true);
+  });
+
+  it('a deleted trade is found by its address (local id or row id) and restored from it', async () => {
+    const store = makeStore();
+    const id = newTradeId();
+    await saveTrade(store, { recordId: id, name: 'Gone', form: { rate: 3 }, priced: pricedOf(0.03), pricedIdKey: 'swapId' });
+    const uuid = (await store.getById(id))!.recordUuid!;
+    expect(await store.findDeleted!(id)).toBeNull();
+    await deleteTrade(store, id);
+    expect(await store.getById(id)).toBeNull();
+    const byLocal = await store.findDeleted!(id);
+    expect(byLocal?.entry.name).toBe('Gone');
+    expect(byLocal?.entry.recordUuid).toBe(uuid);
+    expect(byLocal?.deletedAt).toBe('2026-12-01T10:00:00Z');
+    expect((await store.findDeleted!(uuid))?.entry.id).toBe(id);
+    expect(await store.findDeleted!(newTradeId())).toBeNull();
+    expect(await restoreTradeByUuid(store, uuid)).toBeNull();
+    expect((await store.getById(id))?.request).toEqual({ rate: 3 });
+    expect(await store.findDeleted!(id)).toBeNull();
   });
 
   it('export keeps names and priced requests; import always adds new trades', async () => {

@@ -98,6 +98,13 @@ class _FakeEngine:
         yield _FakeConn(self, "write")
 
 
+@pytest.fixture(autouse=True)
+def _boe_on(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The GBP family counts only with the Bank of England feeds on."""
+
+    monkeypatch.setenv("QUANTRA_BOE_DATA", "1")
+
+
 _GBP = RollTarget(
     label="GBP SONIA OIS (BoE)",
     curve_local_id="md-gbp-boe-ois",
@@ -110,10 +117,10 @@ def _md_handler(latest: Mapping[str, date | None]) -> Any:
 
     def handler(sql: str, params: dict[str, Any]) -> list[dict[str, Any]]:
         s = sql.strip()
-        if "complete_date" in s:
+        if "per_day" in s:
             prefix = params["prefix"].rstrip("%")
             value = latest.get(prefix)
-            return [{"complete_date": value, "latest_date": value}]
+            return [{"d": value}] if value else []
         if s.startswith("UPDATE"):
             # Simulate one registered curve row being bumped.
             return [{"id": "curve-uuid", "snapshot": {"id": "curve-uuid", "name": "c"}}]
@@ -191,8 +198,11 @@ async def test_roll_reads_per_prefix_with_like_pattern() -> None:
     )
 
     reads = [r for r in engine.recordings if r.mode == "read"]
-    assert len(reads) == 1
-    assert reads[0].params["prefix"] == "GBP.RATES.BOE.OIS.%"
+    # One read per curve family (BoE on): the shared date needs both.
+    assert [r.params["prefix"] for r in reads] == [
+        "GBP.RATES.BOE.OIS.%",
+        "USD.RATES.UST.OFFICIAL.%",
+    ]
 
 
 @pytest.mark.asyncio
@@ -223,9 +233,9 @@ def _examples_handler(
 ) -> Any:
     def handler(sql: str, params: dict[str, Any]) -> list[dict[str, Any]]:
         s = sql.strip()
-        if "complete_date" in s:
+        if "per_day" in s:
             value = latest.get(params["prefix"].rstrip("%"))
-            return [{"complete_date": value, "latest_date": value}]
+            return [{"d": value}] if value else []
         if s.startswith("SELECT t.id"):
             table = s.split(" FROM ", 1)[1].split()[0]
             return rows_by_table.get(table, [])
@@ -315,9 +325,10 @@ async def test_examples_roll_to_the_treasury_date_without_boe_data() -> None:
 
 
 @pytest.mark.asyncio
-async def test_examples_fall_back_to_any_series_then_skip_when_empty() -> None:
+async def test_examples_never_follow_series_that_are_not_curve_families() -> None:
+    # Synthetic fixings / FX dated today do not move the examples.
     engine = _FakeEngine(handler=_examples_handler({}, {"": date(2026, 11, 12)}))
-    assert await latest_example_date(cast(AsyncEngine, engine)) == date(2026, 11, 12)
+    assert await latest_example_date(cast(AsyncEngine, engine)) is None
 
     empty = _FakeEngine(handler=_examples_handler({"swaps_ir": [_marked_swap()]}, {}))
     result = await roll_seed_examples(

@@ -764,6 +764,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/market-data/default-as-of": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The date to price at by default (examples, rolled curves and As-Of agree)
+         * @description The default pricing date (see :class:`DefaultAsOfResponse`).
+         */
+        get: operations["get_default_as_of_v1_market_data_default_as_of_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/commodity-curves/build": {
         parameters: {
             query?: never;
@@ -7037,6 +7057,39 @@ export interface components {
             change_reason?: string | null;
         };
         /**
+         * DefaultAsOfResponse
+         * @description The date to price at by default, and where it comes from.
+         */
+        DefaultAsOfResponse: {
+            /**
+             * As Of
+             * @description The default pricing date: the date the seeded examples are at (they all price on it), else the market-data date; null when neither exists (the client keeps its own fallback).
+             */
+            as_of: string | null;
+            /**
+             * Source
+             * @description ``examples``: the seeded examples' date; ``market_data``: no examples.
+             */
+            source: ("examples" | "market_data") | null;
+            /**
+             * Market Data Date
+             * @description The latest date on which every loaded curve family has a complete set of values (US Treasury; Bank of England SONIA OIS with QUANTRA_BOE_DATA=1). Examples, rolled curves and the end-of-day snapshot roll to it; null when no family has data (the feeds did not load).
+             */
+            market_data_date: string | null;
+            /**
+             * Examples Date
+             * @description The date the seeded examples are at.
+             */
+            examples_date: string | null;
+            /**
+             * Families
+             * @description Each loaded curve family (canonical-id prefix) and its latest complete date.
+             */
+            families?: {
+                [key: string]: string;
+            };
+        };
+        /**
          * Dependent
          * @description One live entity that references another (see ``.../dependents``).
          */
@@ -7325,6 +7378,215 @@ export interface components {
             count: number;
             /** Sample Message */
             sample_message?: string | null;
+            /** @description The most frequent cause of the group. */
+            cause?: components["schemas"]["ErrorCause"] | null;
+            /**
+             * Causes
+             * @description The group's distinct causes with their counts, most frequent first (at most 20; ``causes_more`` counts the results of the others).
+             */
+            causes?: components["schemas"]["ErrorCauseCount"][];
+            /**
+             * Causes More
+             * @description Results whose cause is not listed.
+             * @default 0
+             */
+            causes_more?: number;
+            /**
+             * Sample Details
+             * @description ``details`` of one result with the most frequent cause.
+             */
+            sample_details?: {
+                [key: string]: unknown;
+            }[] | null;
+        };
+        /**
+         * ErrorCause
+         * @description Why a trade has no value, as data (read from the error's code and details).
+         *
+         *     ``type`` is always set; the other keys only when known. Show it in words
+         *     without parsing ``message``: e.g. ``market_object_dated`` = the object
+         *     ``object_name`` (``object_kind``) is dated ``date``, the valuation date is
+         *     ``as_of``; ``engine_refused`` = the engine's own text in ``engine_message``.
+         */
+        ErrorCause: {
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "market_object_dated" | "market_object_missing" | "quote_missing" | "fixing_missing" | "invalid_market_input" | "engine_refused" | "engine_unavailable" | "timed_out" | "trade_incomplete" | "trade_invalid" | "trade_missing" | "snapshot_item_after_as_of" | "other";
+            /**
+             * Object Kind
+             * @description curve, curve_set, index, vol_surface, credit_curve, swaption_model, commodity_curve, commodity_spot_price, fx_spot, spot, snapshot, quote.
+             */
+            object_kind?: string | null;
+            /** Object Id */
+            object_id?: string | null;
+            /**
+             * Object Name
+             * @description The object's name (looked up when the error gave its id).
+             */
+            object_name?: string | null;
+            /**
+             * Date
+             * @description The object's own date (market_object_dated, snapshot_item_after_as_of), the fixing date (fixing_missing) or the date the quote was read at (quote_missing).
+             */
+            date?: string | null;
+            /**
+             * As Of
+             * @description The valuation date.
+             */
+            as_of?: string | null;
+            /**
+             * Relation
+             * @description market_object_dated: ``differs`` (the object prices only at its own date) or ``before`` (the valuation date is before the object's date).
+             */
+            relation?: ("differs" | "before") | null;
+            /**
+             * Quote Id
+             * @description quote_missing: the series id.
+             */
+            quote_id?: string | null;
+            /**
+             * Index
+             * @description fixing_missing: the index.
+             */
+            index?: string | null;
+            /**
+             * Where
+             * @description market_object_missing: missing from the market snapshot.
+             */
+            where?: "snapshot" | null;
+            /** Snapshot Id */
+            snapshot_id?: string | null;
+            /** Role */
+            role?: string | null;
+            /**
+             * Reason
+             * @description market_object_missing: what could not be read, as text.
+             */
+            reason?: string | null;
+            /**
+             * Field
+             * @description The trade or engine field concerned.
+             */
+            field?: string | null;
+            /** Fields */
+            fields?: string[] | null;
+            /** Value */
+            value?: string | null;
+            /** Allowed */
+            allowed?: unknown[] | null;
+            /**
+             * Engine Message
+             * @description engine_refused: the pricing engine's own text, verbatim.
+             */
+            engine_message?: string | null;
+            /** Period Index */
+            period_index?: string | null;
+            /** Period */
+            period?: string | null;
+            /** Month */
+            month?: string | null;
+            /**
+             * More
+             * @description How many more objects / quotes the error names.
+             */
+            more?: number | null;
+        } & {
+            [key: string]: unknown;
+        };
+        /** ErrorCauseCount */
+        ErrorCauseCount: {
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "market_object_dated" | "market_object_missing" | "quote_missing" | "fixing_missing" | "invalid_market_input" | "engine_refused" | "engine_unavailable" | "timed_out" | "trade_incomplete" | "trade_invalid" | "trade_missing" | "snapshot_item_after_as_of" | "other";
+            /**
+             * Object Kind
+             * @description curve, curve_set, index, vol_surface, credit_curve, swaption_model, commodity_curve, commodity_spot_price, fx_spot, spot, snapshot, quote.
+             */
+            object_kind?: string | null;
+            /** Object Id */
+            object_id?: string | null;
+            /**
+             * Object Name
+             * @description The object's name (looked up when the error gave its id).
+             */
+            object_name?: string | null;
+            /**
+             * Date
+             * @description The object's own date (market_object_dated, snapshot_item_after_as_of), the fixing date (fixing_missing) or the date the quote was read at (quote_missing).
+             */
+            date?: string | null;
+            /**
+             * As Of
+             * @description The valuation date.
+             */
+            as_of?: string | null;
+            /**
+             * Relation
+             * @description market_object_dated: ``differs`` (the object prices only at its own date) or ``before`` (the valuation date is before the object's date).
+             */
+            relation?: ("differs" | "before") | null;
+            /**
+             * Quote Id
+             * @description quote_missing: the series id.
+             */
+            quote_id?: string | null;
+            /**
+             * Index
+             * @description fixing_missing: the index.
+             */
+            index?: string | null;
+            /**
+             * Where
+             * @description market_object_missing: missing from the market snapshot.
+             */
+            where?: "snapshot" | null;
+            /** Snapshot Id */
+            snapshot_id?: string | null;
+            /** Role */
+            role?: string | null;
+            /**
+             * Reason
+             * @description market_object_missing: what could not be read, as text.
+             */
+            reason?: string | null;
+            /**
+             * Field
+             * @description The trade or engine field concerned.
+             */
+            field?: string | null;
+            /** Fields */
+            fields?: string[] | null;
+            /** Value */
+            value?: string | null;
+            /** Allowed */
+            allowed?: unknown[] | null;
+            /**
+             * Engine Message
+             * @description engine_refused: the pricing engine's own text, verbatim.
+             */
+            engine_message?: string | null;
+            /** Period Index */
+            period_index?: string | null;
+            /** Period */
+            period?: string | null;
+            /** Month */
+            month?: string | null;
+            /**
+             * More
+             * @description How many more objects / quotes the error names.
+             */
+            more?: number | null;
+            /**
+             * Count
+             * @description Results of the group with this cause.
+             */
+            count: number;
+        } & {
+            [key: string]: unknown;
         };
         /** ErrorItemOut */
         ErrorItemOut: {
@@ -8229,6 +8491,12 @@ export interface components {
              */
             as_of: string;
             /**
+             * Include Flows
+             * @description Return the cash flows of both legs (``fixed_leg_flows`` and ``inflation_leg_flows`` / ``yoy_leg_flows``). Default false.
+             * @default false
+             */
+            include_flows?: boolean;
+            /**
              * Snapshot Id
              * @description Optional pin into ``app.snapshots``. When set, every canonical ID the pinned snapshot covers is resolved from the snapshot's content rather than the live MD service, making the call reproducible across reruns.
              */
@@ -8287,6 +8555,21 @@ export interface components {
             yoy_leg_bps?: number | null;
             /** Yoy Leg Npv */
             yoy_leg_npv?: number | null;
+            /**
+             * Fixed Leg Flows
+             * @description With ``include_flows``: the fixed leg's flows.
+             */
+            fixed_leg_flows?: components["schemas"]["SwapFlow"][];
+            /**
+             * Inflation Leg Flows
+             * @description With ``include_flows`` (zero coupon): the inflation leg's flow.
+             */
+            inflation_leg_flows?: components["schemas"]["SwapFlow"][];
+            /**
+             * Yoy Leg Flows
+             * @description With ``include_flows`` (year on year): the year-on-year leg's flows.
+             */
+            yoy_leg_flows?: components["schemas"]["SwapFlow"][];
             /**
              * Swap Kind
              * @description Echoes the trade body's ``swap_kind`` discriminator so callers can branch on which leg shape the result carries without inspecting null fields.
@@ -9158,7 +9441,10 @@ export interface components {
             } | null;
             /** Driver */
             driver?: string | null;
-            /** Error */
+            /**
+             * Error
+             * @description Why the line has no P&L: ``code``, ``message``, ``details``, ``cause``.
+             */
             error?: {
                 [key: string]: unknown;
             } | null;
@@ -9191,13 +9477,31 @@ export interface components {
             };
             /**
              * Roll
-             * @description Progress of the roll pass (and the factor passes).
+             * @description Progress of the passes the report queues once A and B are done: the roll, the cash pass and the factor passes (``total`` / ``done`` summed over all of them, ``passes``).
              */
             roll?: {
                 [key: string]: unknown;
             } | null;
             /** Lines */
             lines?: number | null;
+            /**
+             * Overall Total
+             * @description Every valuation the report needs: runs A and B, then the roll, cash and factor passes. Before A and B are done the passes are not known yet: they count as B's positions (``overall_estimated``).
+             * @default 0
+             */
+            overall_total?: number;
+            /**
+             * Overall Done
+             * @description Valuations done of ``overall_total``.
+             * @default 0
+             */
+            overall_done?: number;
+            /**
+             * Overall Estimated
+             * @description ``overall_total`` still holds an estimate of the passes (stage ``runs``).
+             * @default false
+             */
+            overall_estimated?: boolean;
         } & {
             [key: string]: unknown;
         };
@@ -10285,6 +10589,8 @@ export interface components {
             details?: {
                 [key: string]: unknown;
             }[] | null;
+            /** @description The cause as data (``ErrorCause``), read from ``code`` and ``details``. */
+            cause?: components["schemas"]["ErrorCause"] | null;
         } & {
             [key: string]: unknown;
         };
@@ -10406,15 +10712,23 @@ export interface components {
             items?: components["schemas"]["RunResponse"][];
             page: components["schemas"]["PageMeta"];
         };
-        /** RunProgress */
+        /**
+         * RunProgress
+         * @description How far a run is. ``total`` / ``done`` count the positions valued once
+         *     (the base valuation); a ``sensitivity`` run then values every position once
+         *     per scenario (``scenario_total`` / ``scenario_done``). A progress bar reads
+         *     ``overall_done`` of ``overall_total``: every pass of the run.
+         */
         RunProgress: {
             /**
              * Total
+             * @description Positions to value (the base valuation).
              * @default 0
              */
             total?: number;
             /**
              * Done
+             * @description Positions valued so far (any status).
              * @default 0
              */
             done?: number;
@@ -10439,6 +10753,36 @@ export interface components {
              * @default 0
              */
             timed_out?: number;
+            /**
+             * Scenarios
+             * @description A sensitivity run's scenarios that bump something (0 on other runs).
+             * @default 0
+             */
+            scenarios?: number;
+            /**
+             * Scenario Total
+             * @description Scenario valuations to make: total x scenarios (sensitivity runs).
+             * @default 0
+             */
+            scenario_total?: number;
+            /**
+             * Scenario Done
+             * @description Scenario valuations made (or skipped: the position is refused at the base, or the scenario bumps no curve it reads).
+             * @default 0
+             */
+            scenario_done?: number;
+            /**
+             * Overall Total
+             * @description Every valuation of the run: total + scenario_total.
+             * @default 0
+             */
+            overall_total?: number;
+            /**
+             * Overall Done
+             * @description Every valuation done: done + scenario_done.
+             * @default 0
+             */
+            overall_done?: number;
         };
         /** RunResponse */
         RunResponse: {
@@ -10524,6 +10868,11 @@ export interface components {
             } | null;
             /** @description A ``sensitivity`` run's bump. */
             sensitivity?: components["schemas"]["SensitivityConfig"] | null;
+            /**
+             * Snapshot Warnings
+             * @description The market snapshot's warnings (``snapshot_item_after_as_of``: an object dated after the snapshot's date), each with ``message`` and ``cause``.
+             */
+            snapshot_warnings?: components["schemas"]["SnapshotWarning"][];
             /**
              * Created At
              * Format: date-time
@@ -11607,7 +11956,11 @@ export interface components {
              */
             change_reason?: string | null;
         };
-        /** SnapshotWarning */
+        /**
+         * SnapshotWarning
+         * @description A market object the snapshot holds whose own date is after the snapshot's ``as_of``:
+         *     pricing with it at the snapshot's date is refused (``pricing_as_of_mismatch``).
+         */
         SnapshotWarning: {
             /**
              * Code
@@ -11635,6 +11988,18 @@ export interface components {
              * Format: date
              */
             as_of: string;
+            /**
+             * Message
+             * @description The warning in one sentence.
+             */
+            message?: string | null;
+            /**
+             * Cause
+             * @description As a run result's ``error.cause``: ``type`` snapshot_item_after_as_of, ``object_kind``, ``object_id``, ``object_name``, ``date``, ``as_of``.
+             */
+            cause?: {
+                [key: string]: unknown;
+            } | null;
         };
         /**
          * SpotAverageQuote
@@ -17105,6 +17470,62 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LatestDateResponse"];
+                };
+            };
+            /** @description Missing or invalid credentials. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unexpected server error; quote the request id. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description A required backend (storage, engine, market data) is not configured. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    get_default_as_of_v1_market_data_default_as_of_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DefaultAsOfResponse"];
                 };
             };
             /** @description Missing or invalid credentials. */

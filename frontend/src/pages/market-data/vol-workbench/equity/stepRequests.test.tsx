@@ -1,3 +1,4 @@
+import { quotesOrigin } from './EquitySaveStep';
 // Equity steps: request snapshots.
 //
 // Pins every body the equity area posts, end to end from the rendered
@@ -155,5 +156,13 @@ describe('surface save provenance', () => {
     expect(body.name).toBe('renamed');
     expect(body.payload.provenance).toEqual({ method: 'SviPerExpiry', licensed: false, input_sheet_id: 'sheet-7', input_sheet_name: 'NDX sheet', engine_request_id: 'req-cal' });
     expect(entry.payload.provenance).toEqual({ method: 'SviPerExpiry', licensed: false });
+  });
+});
+
+describe('Save card wording', () => {
+  it('names a saved sheet, not "pasted quotes"', () => {
+    expect(quotesOrigin(false, { kind: 'entity', name: 'Index B (NDX-like)' })).toBe('from the saved sheet “Index B (NDX-like)”');
+    expect(quotesOrigin(false, { kind: 'pasted' })).toBe('from pasted quotes');
+    expect(quotesOrigin(true, { kind: 'entity', name: 'x' })).toBe('from licensed quotes');
   });
 });

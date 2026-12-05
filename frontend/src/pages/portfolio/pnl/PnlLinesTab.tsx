@@ -24,7 +24,7 @@ import {
 import type { TradeListQuery, TradeSortKey } from '../../../lib/api/tradeList';
 import { PRODUCTS, productLabel, tradeHref } from '../../../lib/portfolio/products';
 import { LineCategoryChip, LineStatusChip } from './pnlUi';
-import { plainReason } from '../../../lib/portfolio/plainReasons';
+import { plainReason, type ErrorCause } from '../../../lib/portfolio/plainReasons';
 import { useShowTechnicalDetails } from '../../../lib/portfolio/technicalDetails';
 
 const INPUT = 'rounded-lg border border-line-strong bg-surface-sunken px-2.5 py-1.5 text-sm text-fg focus:border-accent focus:outline-none';
@@ -153,7 +153,7 @@ export default function PnlLinesTab({ report, reloadKey }: { report: PnlReport; 
         l.error ? (
           <span className="block max-w-md text-xs" title={l.error.message} data-testid="pnl-line-reason">
             <span className="block text-fg">
-              {plainReason(l.error.code, (l.error as { details?: Array<Record<string, unknown>> | null }).details).text}
+              {plainReason(l.error.code, (l.error as { details?: Array<Record<string, unknown>> | null }).details, null, (l.error as { cause?: ErrorCause }).cause).text}
               {l.error.side ? <span className="text-fg-muted"> ({l.error.side === 'roll' ? 'carry revaluation' : `valuation ${String(l.error.side).toUpperCase()}`})</span> : null}
             </span>
             {technical ? <span className="block truncate font-mono text-fg-muted">{l.error.code}</span> : null}

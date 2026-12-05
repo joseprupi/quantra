@@ -677,6 +677,8 @@ export default function InflationSwap() {
       curves: [toThinACurve(discountCurve, 'nominal'), thinAInflationCurve],
       inflation_index: toThinAInflationIndex(pricingInflationIndex, inflationCurve.currency),
       as_of: asOfDate,
+      // "Return the cash flows": the result then carries both legs' flows.
+      include_flows: includeFlows,
       // ``resolvedIndices`` (rate-index defs the nominal curve references)
       // is captured here so the backend can wire the per-trade
       // fixing-index reference, but the orchestrator's inline
@@ -842,8 +844,8 @@ export default function InflationSwap() {
       // unsaved swap prices inline: the flat trade body + role-tagged
       // top-level curves + the top-level inflation_index envelope.
       const request = editor.byReference && editor.pricedId
-        ? { swap_id: editor.pricedId, as_of: asOfDate }
-        : await buildThinARequest();
+        ? { swap_id: editor.pricedId, as_of: asOfDate, include_flows: includeFlows }
+        : { ...(await buildThinARequest()), include_flows: includeFlows };
       const body = snap.withSnapshot(request);
       const response = await priceSwapsInflation(body, asOfDate);
       const ok = response.success && response.data?.swaps?.[0];
@@ -888,7 +890,8 @@ export default function InflationSwap() {
           key: 'inflation',
           label: `${secondaryFlowLabel} leg`,
           flows: (tradeKind === 'ZeroCoupon' ? result.inflation_leg_flows || [] : result.yoy_leg_flows || []) as Array<Record<string, unknown>>,
-          columns: INFLATION_FLOW_COLUMNS,
+          // A zero-coupon inflation leg pays the index ratio: it has no coupon rate or spread (the API sends 0).
+          columns: tradeKind === 'ZeroCoupon' ? INFLATION_FLOW_COLUMNS.filter(c => c.key !== 'rate' && c.key !== 'spread') : INFLATION_FLOW_COLUMNS,
         },
       ]
     : [];
@@ -1144,7 +1147,10 @@ export default function InflationSwap() {
                 value: formatAmount(tradeKind === 'ZeroCoupon' ? result?.inflation_leg_npv : result?.yoy_leg_npv, discountCurve?.currency),
               },
               { label: 'Fixed leg BPS (per 1 bp)', value: formatAmount(result?.fixed_leg_bps, discountCurve?.currency) },
-              { label: `${secondaryFlowLabel} leg BPS (per 1 bp)`, value: formatAmount(result?.yoy_leg_bps, discountCurve?.currency) },
+              // The engine returns no BPS for the inflation leg of a zero-coupon swap: no row then.
+              ...(tradeKind === 'YearOnYear'
+                ? [{ label: `${secondaryFlowLabel} leg BPS (per 1 bp)`, value: formatAmount(result?.yoy_leg_bps, discountCurve?.currency) }]
+                : []),
             ]}
           />
         }

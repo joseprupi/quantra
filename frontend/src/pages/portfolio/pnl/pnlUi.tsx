@@ -56,10 +56,20 @@ export function ReportProgress({ report, compact = false }: { report: Pick<PnlRe
           .filter(Boolean)
           .join(' · ')
       : p?.stage === 'roll' && p.roll
-        ? `${(p.roll.done ?? 0).toLocaleString('en-US')} of ${(p.roll.total ?? 0).toLocaleString('en-US')} trades`
+        ? `${(p.roll.done ?? 0).toLocaleString('en-US')} of ${(p.roll.total ?? 0).toLocaleString('en-US')} trades${p.roll.passes && p.roll.passes > 1 ? ` in ${p.roll.passes} passes` : ''}`
         : '';
+  const overall =
+    p && typeof p.overall_total === 'number' && p.overall_total > 0 && report.status !== 'done'
+      ? `${(p.overall_done ?? 0).toLocaleString('en-US')} of ${p.overall_estimated ? 'about ' : ''}${p.overall_total.toLocaleString('en-US')} valuations`
+      : '';
   return (
-    <div className={compact ? 'min-w-[10rem]' : 'w-full'} data-testid="pnl-progress" data-stage={p?.stage}>
+    <div
+      className={compact ? 'min-w-[10rem]' : 'w-full'}
+      data-testid="pnl-progress"
+      data-stage={p?.stage}
+      data-done={p?.overall_done ?? undefined}
+      data-total={p?.overall_total ?? undefined}
+    >
       <div
         className={`overflow-hidden rounded-full bg-surface-sunken ${compact ? 'h-1.5' : 'h-2.5'}`}
         role="progressbar"
@@ -74,6 +84,7 @@ export function ReportProgress({ report, compact = false }: { report: Pick<PnlRe
       <p className={`mt-1 tabular-nums text-fg-muted ${compact ? 'text-[11px]' : 'text-xs'}`}>
         {report.status === 'queued' ? 'Waiting to start' : stageLabel(p?.stage)}
         {detail ? ` · ${detail}` : ''}
+        {overall ? <span data-testid="pnl-progress-overall">{` · ${overall}`}</span> : null}
       </p>
     </div>
   );

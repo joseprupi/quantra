@@ -157,6 +157,7 @@ async def _stage_runs(deps: RunDeps, conn: Any, report: dict[str, Any]) -> bool:
     timing["runs_ready_at"] = _now()
     roll_run_id: str | None = None
     cash_run_id: str | None = None
+    cash_positions = 0
     factor_runs = [dict(f) for f in report.get("factor_runs") or []]
     if common:
         config = dict(run_b.get("config") or {})
@@ -191,6 +192,7 @@ async def _stage_runs(deps: RunDeps, conn: Any, report: dict[str, Any]) -> bool:
             {**base, "pin": roll_pin, "manifest": {**manifest, "pass": "roll", "pin": roll_pin}},
         )
         cash_scope = await _cash_scope(deps, owner, b_rows, set(common), report)
+        cash_positions = len(cash_scope)
         if cash_scope:
             # The cash pass: the same trades at A's date with their flows; only
             # the signed sum paid in (A, B] is kept (runs.pin cash_window).
@@ -250,7 +252,14 @@ async def _stage_runs(deps: RunDeps, conn: Any, report: dict[str, Any]) -> bool:
                 report,
                 stage=stage,
                 runs=runs,
-                roll={"total": len(common), "done": 0, "status": "queued" if common else None},
+                # Every pass queued above: the roll and each factor pass value the
+                # common positions, the cash pass its own scope.
+                roll={
+                    "total": len(common) * (1 + len(factor_runs)) + cash_positions,
+                    "done": 0,
+                    "status": "queued" if common else None,
+                    "passes": (1 + len(factor_runs) + (1 if cash_run_id else 0)) if common else 0,
+                },
             ),
             "timing": timing,
         },

@@ -29,8 +29,14 @@ export interface EntityAdapter<T> {
   update(draft: T, saved: T, options: SaveOptions): Promise<T>;
   /** Delete (soft delete on the server). */
   remove?(saved: T): Promise<void>;
-  /** Undo a delete; used by the list's Restore notice. */
+  /** Undo a delete; used by the list's Restore notice and the page of a deleted entity. */
   restore?(id: string): Promise<unknown>;
+  /**
+   * When `load` finds nothing: the deleted entity at this id, if any (with
+   * `restore`, the page then offers Restore instead of "not found").
+   * See `deletedFromVersions`.
+   */
+  findDeleted?(id: string): Promise<DeletedEntityInfo | null>;
   /** Client checks before saving; return a message to block the save. */
   validate?(draft: T): string | null;
   /** What counts for "unsaved changes" (default: the whole entity). */
@@ -44,12 +50,18 @@ export interface EntityAdapter<T> {
   prepareCopy?(draft: T, name: string): T;
 }
 
+/** A soft-deleted entity found at an editor's address. */
+export interface DeletedEntityInfo {
+  name: string;
+  deletedAt: string | null;
+}
+
 export interface SaveOptions {
   /** Optional "reason for change", recorded in the entity's history. */
   reason?: string;
 }
 
-export type EditorStatus = 'loading' | 'ready' | 'notFound' | 'error';
+export type EditorStatus = 'loading' | 'ready' | 'notFound' | 'deleted' | 'error';
 
 export interface EntityEditor<T> {
   adapter: EntityAdapter<T>;
@@ -86,6 +98,10 @@ export interface EntityEditor<T> {
   remove(): Promise<boolean>;
   /** Re-read the entity from the server (after a history restore). */
   reload(): Promise<void>;
+  /** With status `deleted`: what was deleted at this address. */
+  deleted: DeletedEntityInfo | null;
+  /** Undo the delete of the entity at this address and open it; resolves an error message, or null. */
+  restoreDeleted(): Promise<string | null>;
   /** Accept an entity as the new saved state (and draft). */
   acceptSaved(entity: T): void;
   /** Discard unsaved edits. */
@@ -124,6 +140,7 @@ export function useEntityEditor<T>(adapter: EntityAdapter<T>, id: string | undef
   const [reason, setReason] = useState('');
   const [lastSavedAt, setLastSavedAt] = useState<Date | null>(null);
   const [revision, setRevision] = useState(0);
+  const [deleted, setDeleted] = useState<DeletedEntityInfo | null>(null);
   const draftRef = useRef<T | null>(null);
   const leaveAllowed = useRef(false);
   const loadedId = useRef<string | null>(null);
@@ -160,10 +177,24 @@ export function useEntityEditor<T>(adapter: EntityAdapter<T>, id: string | undef
     // A re-read of the entity already on screen (after a History restore or a
     // conflict) keeps the page mounted instead of flashing the loading state.
     if (loadedId.current !== id) setStatus('loading');
+    // A deleted entity keeps its address: offer Restore instead of "not found".
+    const notFound = async () => {
+      let gone: DeletedEntityInfo | null = null;
+      if (a.findDeleted && a.restore) {
+        try {
+          gone = await a.findDeleted(id as string);
+        } catch {
+          gone = null;
+        }
+      }
+      setDeleted(gone);
+      setStatus(gone ? 'deleted' : 'notFound');
+    };
+    setDeleted(null);
     try {
       const entity = await a.load(id as string);
       if (entity === null) {
-        setStatus('notFound');
+        await notFound();
         return;
       }
       setDraftState(entity);
@@ -175,7 +206,7 @@ export function useEntityEditor<T>(adapter: EntityAdapter<T>, id: string | undef
     } catch (err) {
       const apiError = toApiError(err);
       if (apiError.httpStatus === 404 || apiError.code.endsWith('not_found')) {
-        setStatus('notFound');
+        await notFound();
         return;
       }
       setError(apiError);
@@ -342,6 +373,18 @@ export function useEntityEditor<T>(adapter: EntityAdapter<T>, id: string | undef
     }
   }, [saved, goTo]);
 
+  const restoreDeleted = useCallback(async (): Promise<string | null> => {
+    const a = adapterRef.current;
+    if (!a.restore || isNewId(id)) return 'Nothing to restore';
+    try {
+      await a.restore(id as string);
+    } catch (err) {
+      return toApiError(err).message || 'The restore failed';
+    }
+    await load();
+    return null;
+  }, [id, load]);
+
   const revert = useCallback(() => {
     setDraftState(baseline);
     setValidation(null);
@@ -369,6 +412,8 @@ export function useEntityEditor<T>(adapter: EntityAdapter<T>, id: string | undef
     rename,
     remove,
     reload: load,
+    deleted,
+    restoreDeleted,
     acceptSaved,
     revert,
     allowLeave: () => {

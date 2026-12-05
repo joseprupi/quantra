@@ -661,6 +661,10 @@ class TaskExecutor:
         # Re-queued sensitivity task: positions whose stored base result is kept
         # (npv, currency) and whose scenarios are priced again.
         self.sens_redo: dict[str, tuple[float, str | None]] = {}
+        # Progress of the scenario passes: position x scenario valuations
+        # recorded by this task (``counted``), not yet written (``pending``).
+        self.sens_units_counted = 0
+        self.sens_units_pending = 0
         self.sens_stats: dict[str, Any] = {
             "ours_s": 0.0,
             "engine_s": 0.0,
@@ -723,6 +727,11 @@ class TaskExecutor:
         if self.state is not None and self.state.lost:
             _log.warning("orchestrator.runner.task_lost", run_id=self.run_id, task=self.task_id)
             return "lost"
+        if self.run_kind == "sensitivity" and status == "done":
+            # The scenario passes of positions that never reached them (refused
+            # at the base, no curve bumped by a scenario) are done too.
+            expected = len(self.task["position_ids"]) * self._scenario_count()
+            self.sens_units_pending += max(0, expected - self.sens_units_counted)
         try:
             await self._flush()
         except Exception as exc:
@@ -1506,6 +1515,8 @@ class TaskExecutor:
     def _sens_record(
         self, idx: int, entry: Entry, npv: float | None, error: dict[str, Any] | None
     ) -> None:
+        self.sens_units_counted += 1
+        self.sens_units_pending += 1
         acc = self.sens_acc.get(entry.position.id)
         if acc is None:
             acc = self.sens_acc[entry.position.id] = {
@@ -2651,10 +2662,27 @@ class TaskExecutor:
             except Exception:
                 _log.exception("orchestrator.runner.write_failed", run_id=self.run_id)
 
+    def _scenario_count(self) -> int:
+        spec = self.sens_spec or {}
+        return sum(1 for s in spec.get("scenarios") or [] if s.get("method") != "refused")
+
+    async def _flush_scenarios(self) -> None:
+        """Write the scenario passes done since the last write (sensitivity runs)."""
+
+        count, self.sens_units_pending = self.sens_units_pending, 0
+        if not count:
+            return
+        try:
+            await store.add_scenario_done(self.deps.rw, self.run_id, count)
+        except BaseException:
+            self.sens_units_pending += count
+            raise
+
     async def _flush(self) -> None:
         async with self.flush_lock:
             st = self._st
             if not st.pending_results and not st.pending_history:
+                await self._flush_scenarios()
                 return
             results, st.pending_results = st.pending_results, []
             history, st.pending_history = st.pending_history, []
@@ -2667,6 +2695,7 @@ class TaskExecutor:
                 st.pending_history[:0] = history
                 raise
             await store.refresh_progress(self.deps.rw, self.run_id)
+            await self._flush_scenarios()
             self.write_s += time.monotonic() - started
 
     # -- life cycle ------------------------------------------------------------

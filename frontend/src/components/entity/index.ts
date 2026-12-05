@@ -3,7 +3,8 @@ export type { EntityListColumn, EntityListPageProps, EntityRowAction } from './E
 export { default as EntityEditorShell, defaultCopyName } from './EntityEditorShell';
 export type { EntityEditorShellProps } from './EntityEditorShell';
 export { useEntityEditor } from './useEntityEditor';
-export type { EntityAdapter, EntityEditor, SaveOptions, EditorStatus } from './useEntityEditor';
+export { deletedFromVersions } from './deletedLookup';
+export type { EntityAdapter, EntityEditor, SaveOptions, EditorStatus, DeletedEntityInfo } from './useEntityEditor';
 export { useListLifecycle } from './useListLifecycle';
 export { useDeletedNotice } from './deletedNotice';
 export type { DeletedEntityState } from './deletedNotice';

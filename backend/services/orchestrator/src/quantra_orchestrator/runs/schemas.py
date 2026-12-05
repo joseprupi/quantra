@@ -3,13 +3,19 @@
 from __future__ import annotations
 
 from datetime import date, datetime
-from typing import Any, Literal
+from typing import Any, Literal, Self
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from quantra_orchestrator.data.schemas import CountedPageMeta, PageMeta
 from quantra_orchestrator.portfolio.kinds import ProductKind
+from quantra_orchestrator.portfolio.schemas import SnapshotWarning
+
+_Date = date  # a field named ``date`` below would shadow the type
+
+MAX_CAUSES = 20
+"""Distinct causes listed per error group of a run summary."""
 
 RunStatus = Literal["queued", "running", "done", "failed", "cancelled"]
 RunKind = Literal["valuation", "pnl_roll", "sensitivity", "block_build"]
@@ -127,14 +133,43 @@ class BookValueRequest(BaseModel):
 
 
 class RunProgress(BaseModel):
-    total: int = 0
-    done: int = 0
+    """How far a run is. ``total`` / ``done`` count the positions valued once
+    (the base valuation); a ``sensitivity`` run then values every position once
+    per scenario (``scenario_total`` / ``scenario_done``). A progress bar reads
+    ``overall_done`` of ``overall_total``: every pass of the run."""
+
+    total: int = Field(default=0, description="Positions to value (the base valuation).")
+    done: int = Field(default=0, description="Positions valued so far (any status).")
     priced: int = 0
     refused: int = 0
     failed: int = 0
     timed_out: int = Field(
         default=0, description="The engine request ran past the run's engine deadline."
     )
+    scenarios: int = Field(
+        default=0,
+        description="A sensitivity run's scenarios that bump something (0 on other runs).",
+    )
+    scenario_total: int = Field(
+        default=0, description="Scenario valuations to make: total x scenarios (sensitivity runs)."
+    )
+    scenario_done: int = Field(
+        default=0,
+        description=(
+            "Scenario valuations made (or skipped: the position is refused at the base, or "
+            "the scenario bumps no curve it reads)."
+        ),
+    )
+    overall_total: int = Field(
+        default=0, description="Every valuation of the run: total + scenario_total."
+    )
+    overall_done: int = Field(default=0, description="Every valuation done: done + scenario_done.")
+
+    @model_validator(mode="after")
+    def _overall(self) -> Self:
+        self.overall_total = self.total + self.scenario_total
+        self.overall_done = min(self.overall_total, self.done + self.scenario_done)
+        return self
 
 
 class ProductTiming(BaseModel):
@@ -383,6 +418,13 @@ class RunResponse(BaseModel):
     sensitivity: SensitivityConfig | None = Field(
         default=None, description="A ``sensitivity`` run's bump."
     )
+    snapshot_warnings: list[SnapshotWarning] = Field(
+        default_factory=list,
+        description=(
+            "The market snapshot's warnings (``snapshot_item_after_as_of``: an object dated "
+            "after the snapshot's date), each with ``message`` and ``cause``."
+        ),
+    )
     created_at: datetime
     updated_at: datetime
 
@@ -394,6 +436,90 @@ class RunPage(BaseModel):
     page: PageMeta
 
 
+CauseType = Literal[
+    "market_object_dated",
+    "market_object_missing",
+    "quote_missing",
+    "fixing_missing",
+    "invalid_market_input",
+    "engine_refused",
+    "engine_unavailable",
+    "timed_out",
+    "trade_incomplete",
+    "trade_invalid",
+    "trade_missing",
+    "snapshot_item_after_as_of",
+    "other",
+]
+
+
+class ErrorCause(BaseModel):
+    """Why a trade has no value, as data (read from the error's code and details).
+
+    ``type`` is always set; the other keys only when known. Show it in words
+    without parsing ``message``: e.g. ``market_object_dated`` = the object
+    ``object_name`` (``object_kind``) is dated ``date``, the valuation date is
+    ``as_of``; ``engine_refused`` = the engine's own text in ``engine_message``.
+    """
+
+    model_config = ConfigDict(extra="allow")
+
+    type: CauseType
+    object_kind: str | None = Field(
+        default=None,
+        description=(
+            "curve, curve_set, index, vol_surface, credit_curve, swaption_model, "
+            "commodity_curve, commodity_spot_price, fx_spot, spot, snapshot, quote."
+        ),
+    )
+    object_id: str | None = None
+    object_name: str | None = Field(
+        default=None, description="The object's name (looked up when the error gave its id)."
+    )
+    date: _Date | None = Field(
+        default=None,
+        description=(
+            "The object's own date (market_object_dated, snapshot_item_after_as_of), the "
+            "fixing date (fixing_missing) or the date the quote was read at (quote_missing)."
+        ),
+    )
+    as_of: _Date | None = Field(default=None, description="The valuation date.")
+    relation: Literal["differs", "before"] | None = Field(
+        default=None,
+        description=(
+            "market_object_dated: ``differs`` (the object prices only at its own date) or "
+            "``before`` (the valuation date is before the object's date)."
+        ),
+    )
+    quote_id: str | None = Field(default=None, description="quote_missing: the series id.")
+    index: str | None = Field(default=None, description="fixing_missing: the index.")
+    where: Literal["snapshot"] | None = Field(
+        default=None, description="market_object_missing: missing from the market snapshot."
+    )
+    snapshot_id: str | None = None
+    role: str | None = None
+    reason: str | None = Field(
+        default=None, description="market_object_missing: what could not be read, as text."
+    )
+    field: str | None = Field(default=None, description="The trade or engine field concerned.")
+    fields: list[str] | None = None
+    value: str | None = None
+    allowed: list[Any] | None = None
+    engine_message: str | None = Field(
+        default=None, description="engine_refused: the pricing engine's own text, verbatim."
+    )
+    period_index: str | None = None
+    period: str | None = None
+    month: str | None = None
+    more: int | None = Field(
+        default=None, description="How many more objects / quotes the error names."
+    )
+
+
+class ErrorCauseCount(ErrorCause):
+    count: int = Field(description="Results of the group with this cause.")
+
+
 class ResultError(BaseModel):
     model_config = ConfigDict(extra="allow")
 
@@ -401,6 +527,10 @@ class ResultError(BaseModel):
     message: str
     field: str | None = None
     details: list[dict[str, Any]] | None = None
+    cause: ErrorCause | None = Field(
+        default=None,
+        description="The cause as data (``ErrorCause``), read from ``code`` and ``details``.",
+    )
 
 
 class RunResult(BaseModel):
@@ -475,6 +605,20 @@ class ErrorBucket(BaseModel):
     code: str
     count: int
     sample_message: str | None = None
+    cause: ErrorCause | None = Field(
+        default=None, description="The most frequent cause of the group."
+    )
+    causes: list[ErrorCauseCount] = Field(
+        default_factory=list,
+        description=(
+            "The group's distinct causes with their counts, most frequent first (at most "
+            f"{MAX_CAUSES}; ``causes_more`` counts the results of the others)."
+        ),
+    )
+    causes_more: int = Field(default=0, description="Results whose cause is not listed.")
+    sample_details: list[dict[str, Any]] | None = Field(
+        default=None, description="``details`` of one result with the most frequent cause."
+    )
 
 
 class RunSummary(BaseModel):

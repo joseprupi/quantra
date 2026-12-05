@@ -44,6 +44,7 @@ from quantra_orchestrator.portfolio.context import (
     market_snapshot_request_field,
     market_snapshot_response_field,
 )
+from quantra_orchestrator.pricing.swap_ir.models import SwapFlow
 
 _VALID_SWAP_KINDS: frozenset[str] = frozenset({"zero_coupon", "year_on_year"})
 
@@ -308,6 +309,17 @@ class InflationSwapResult(BaseModel):
     inflation_leg_npv: float | None = None
     yoy_leg_bps: float | None = None
     yoy_leg_npv: float | None = None
+    fixed_leg_flows: list[SwapFlow] = Field(
+        default_factory=list, description="With ``include_flows``: the fixed leg's flows."
+    )
+    inflation_leg_flows: list[SwapFlow] = Field(
+        default_factory=list,
+        description="With ``include_flows`` (zero coupon): the inflation leg's flow.",
+    )
+    yoy_leg_flows: list[SwapFlow] = Field(
+        default_factory=list,
+        description="With ``include_flows`` (year on year): the year-on-year leg's flows.",
+    )
     swap_kind: str = Field(
         default="zero_coupon",
         description=(
@@ -386,6 +398,13 @@ class InflationSwapPriceRequest(BaseModel):
             "Resolution date for every quote ID in the resolved "
             "curves. The orchestrator passes this through to the "
             "MD service via ``MdClient.resolve_quotes(..., as_of)``."
+        ),
+    )
+    include_flows: bool = Field(
+        default=False,
+        description=(
+            "Return the cash flows of both legs (``fixed_leg_flows`` and "
+            "``inflation_leg_flows`` / ``yoy_leg_flows``). Default false."
         ),
     )
     snapshot_id: UUID | None = Field(

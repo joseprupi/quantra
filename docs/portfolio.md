@@ -151,8 +151,9 @@ to the latest one that covers it.
 ### End of day
 
 `backend/scripts/build_eod_snapshot.py` builds `EOD <as_of>` (`scope: "all"`,
-`source: "auto_eod"`) for the latest ingested business day
-(`GET /v1/market-data/latest-date`; `--as-of` to choose). It is idempotent:
+`source: "auto_eod"`) for the default pricing date
+(`GET /v1/market-data/default-as-of`, the date the examples and rolled curves
+are at; `--as-of` to choose). It is idempotent:
 when the date has an end-of-day snapshot whose newest one covers every book
 flagged `eod` ([Coverage](#coverage)) it does nothing; when that snapshot no
 longer covers them (market objects created after it, read by their
@@ -249,7 +250,11 @@ object the book's trades read is refused with 422 `snapshot_incomplete`, see
 
 A run carries `as_of` (the snapshot's date), `status` (`queued`, `running`,
 `done`, `failed`, `cancelled`), `progress` `{total, done, priced, refused,
-failed}`, `timing` (`queued_at`, `started_at`, `finished_at`, `wall_ms`,
+failed, timed_out, scenarios, scenario_total, scenario_done, overall_total,
+overall_done}` (`total` / `done`: the positions valued once; a sensitivity run
+then values every position once per scenario, `scenario_total` = `total` x
+`scenarios`; a progress bar reads `overall_done` of `overall_total`, every
+pass of the run), `timing` (`queued_at`, `started_at`, `finished_at`, `wall_ms`,
 `trades_per_s`, `engine_requests`, `engine_ms` = time spent waiting on the
 engine summed over requests, `runners`, `runner_max_rss_mb`, and
 `by_product`: per product kind `path`, `trades`, `tasks`, `markets`,
@@ -279,12 +284,29 @@ the trade's), `position_npv` (`npv` × `quantity`), `npv_reporting` and
 null and `fx_missing: true` when the snapshot has no rate for the pair),
 `measures` (every other field the price returns: fair rate / spread, prices,
 accrued, durations, greeks, leg NPVs...), `flows` (with `include_flows`),
-`pricing_history_id`, `error` `{code, message, field?, details?}` and
+`pricing_history_id`, `error` `{code, message, field?, details?, cause}` and
 `batch_size` (the trades in the engine request that priced or refused it: 1
 for a trade isolated after its batch was refused). Each
 trade priced by a run writes one pricing-history row (`run_id` set; a refused
 or failed trade too, with the error), as a call to its pricing route would;
 no trace is recorded (the run's manifest is the reproducibility record).
+
+`error.cause` is the reason as data, read from the code and the details so a
+client never parses `message` (OpenAPI `ErrorCause`): `type` is one of
+`market_object_dated` (`object_kind`, `object_name`, its `date`, the valuation
+`as_of`; `relation` `differs` or `before`), `market_object_missing`
+(`object_kind`, `object_id`, `object_name` looked up when the error gave only
+the id, `where: snapshot` when the snapshot does not hold it), `quote_missing`
+(`quote_id`, `date`, `more`), `fixing_missing` (`index`, `date`),
+`invalid_market_input`, `engine_refused` (`engine_message`: the engine's text,
+verbatim; `field`, `period_index`, `period`, `month` when the engine names
+them), `engine_unavailable`, `timed_out`, `trade_incomplete`, `trade_invalid`,
+`trade_missing`, `snapshot_item_after_as_of` or `other`. The summary's
+`errors` groups carry the most frequent `cause`, `causes` (each distinct
+cause with its `count`, at most 20; `causes_more` counts the rest) and
+`sample_details`. P&L report lines and their top lists carry `error.cause`
+too. A run also lists its snapshot's `snapshot_warnings` (objects dated after
+the snapshot's date), each with `message` and `cause`.
 
 Same inputs, same numbers: a run's NPV is the NPV `POST /v1/price/<product>`
 returns for that trade by reference with `market_snapshot_id` and the
@@ -862,7 +884,7 @@ runs' stored results plus one more pricing pass, all done by the runner.
 |---|---|
 | `POST /v1/pnl-reports` | queue `{book_id, run_a_id, run_b_id}`, or `{book_id, snapshot_a_id, snapshot_b_id}` (the book's valuation run on each snapshot is reused when there is one, queued, running or done, else queued; `allow_partial: true` queues them on a snapshot that does not cover the book, see [Coverage](#coverage)), plus `explain_by_factor` (default false) → 202, the report `queued`. Everything is checked before a run is queued: a refusal queues nothing |
 | `GET /v1/pnl-reports` | newest first; `book_id`, `status`, `run_id` (A or B), `limit` / `offset` (the list leaves out the breakdowns, top lists, waterfall and context) |
-| `GET /v1/pnl-reports/{id}` | the report: `status`, `progress` (`stage` `runs` → `roll` → `finished`, the two runs' and the passes' progress), and once `done` the summary below |
+| `GET /v1/pnl-reports/{id}` | the report: `status`, `progress` (`stage` `runs` → `roll` → `finished`, the two runs' and the passes' progress: `roll.total` / `roll.done` sum the roll, cash and factor passes; `overall_done` of `overall_total` covers runs A and B and every pass, `overall_estimated` while the passes are not queued yet), and once `done` the summary below |
 | `GET /v1/pnl-reports/{id}/lines` | one line per trade, paged (limit up to 1000): `status`, `category`, `product_kind`, `currency`, `book_id`, `q` (trade name or counterparty substring, a trade / priced-row id, an error code), `sort` (`seq` default, `pnl`, `pnl_reporting`, `abs_pnl`, `npv_a`, `npv_b`, `carry`, `market`, `residual`, `name`, `product_kind`, `category`, `status`, `currency`, `book`, `counterparty`; `-` descending); `totals` by status |
 | `GET /v1/pnl-reports/{id}/export.csv` | every line, in order |
 | `DELETE /v1/pnl-reports/{id}` | soft delete (its passes still running are cancelled) |

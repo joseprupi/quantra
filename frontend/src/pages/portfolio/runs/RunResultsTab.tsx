@@ -116,7 +116,7 @@ export default function RunResultsTab({ runId, reloadKey, reportingCurrency }: {
       header: 'Why not valued',
       render: r => {
         if (!r.error) return '';
-        const reason = (r.status === 'timed_out' ? plainReason('timed_out') : plainReason(r.error.code, r.error.details, r.error.field)).text;
+        const reason = (r.status === 'timed_out' ? plainReason('timed_out') : plainReason(r.error.code, r.error.details, r.error.field, r.error.cause)).text;
         return (
           <span className="block max-w-md text-xs" title={reason} data-testid="result-reason">
             <span className="block text-fg">{reason}</span>

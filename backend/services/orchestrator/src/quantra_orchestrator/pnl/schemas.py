@@ -3,12 +3,13 @@
 from __future__ import annotations
 
 from datetime import date, datetime
-from typing import Any, Literal
+from typing import Any, Literal, Self
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from quantra_orchestrator.data.schemas import CountedPageMeta, PageMeta
+from quantra_orchestrator.runs.causes import with_cause
 
 ReportStatus = Literal["queued", "running", "done", "failed"]
 ReportStage = Literal["runs", "roll", "report", "finished"]
@@ -77,9 +78,56 @@ class PnlProgress(BaseModel):
         default_factory=dict, description="Status and progress of runs A and B."
     )
     roll: dict[str, Any] | None = Field(
-        default=None, description="Progress of the roll pass (and the factor passes)."
+        default=None,
+        description=(
+            "Progress of the passes the report queues once A and B are done: the roll, "
+            "the cash pass and the factor passes (``total`` / ``done`` summed over all "
+            "of them, ``passes``)."
+        ),
     )
     lines: int | None = None
+    overall_total: int = Field(
+        default=0,
+        description=(
+            "Every valuation the report needs: runs A and B, then the roll, cash and "
+            "factor passes. Before A and B are done the passes are not known yet: they "
+            "count as B's positions (``overall_estimated``)."
+        ),
+    )
+    overall_done: int = Field(default=0, description="Valuations done of ``overall_total``.")
+    overall_estimated: bool = Field(
+        default=False,
+        description="``overall_total`` still holds an estimate of the passes (stage ``runs``).",
+    )
+
+    @model_validator(mode="after")
+    def _overall(self) -> Self:
+        def counts(side: str) -> tuple[int, int, str | None]:
+            found = self.runs.get(side) if isinstance(self.runs, dict) else None
+            brief: dict[str, Any] = found if isinstance(found, dict) else {}
+            raw = brief.get("progress")
+            progress: dict[str, Any] = raw if isinstance(raw, dict) else {}
+            total = int(progress.get("total") or 0)
+            done = int(progress.get("done") or 0)
+            status = brief.get("status")
+            return total, (total if status == "done" else min(done, total)), status
+
+        a_total, a_done, _ = counts("a")
+        b_total, b_done, _ = counts("b")
+        roll = self.roll if isinstance(self.roll, dict) else None
+        if roll is not None and roll.get("total") is not None:
+            roll_total = int(roll.get("total") or 0)
+            roll_done = min(int(roll.get("done") or 0), roll_total)
+            self.overall_estimated = False
+        else:
+            roll_total, roll_done = b_total, 0
+            self.overall_estimated = self.stage == "runs"
+        self.overall_total = a_total + b_total + roll_total
+        done = a_done + b_done + roll_done
+        if self.stage in ("report", "finished"):
+            done = self.overall_total
+        self.overall_done = min(done, self.overall_total)
+        return self
 
 
 class PnlReport(BaseModel):
@@ -131,6 +179,15 @@ class PnlReport(BaseModel):
     top_movers: list[dict[str, Any]] | None = None
     top_refused: list[dict[str, Any]] | None = None
     context: dict[str, Any] = Field(default_factory=dict)
+
+    @model_validator(mode="after")
+    def _causes(self) -> Self:
+        for rows in (self.top_movers, self.top_refused):
+            for row in rows or []:
+                if isinstance(row, dict) and row.get("error"):
+                    row["error"] = with_cause(row["error"])
+        return self
+
     timing: dict[str, Any] = Field(default_factory=dict)
     error: dict[str, Any] | None = None
     created_by: str | None = None
@@ -191,9 +248,17 @@ class PnlLine(BaseModel):
     cash_reporting: float | None = None
     factors: dict[str, Any] | None = None
     driver: str | None = None
-    error: dict[str, Any] | None = None
+    error: dict[str, Any] | None = Field(
+        default=None,
+        description="Why the line has no P&L: ``code``, ``message``, ``details``, ``cause``.",
+    )
     pricing_history_a_id: UUID | None = None
     pricing_history_b_id: UUID | None = None
+
+    @model_validator(mode="after")
+    def _cause(self) -> Self:
+        self.error = with_cause(self.error)
+        return self
 
 
 class LineTotals(BaseModel):

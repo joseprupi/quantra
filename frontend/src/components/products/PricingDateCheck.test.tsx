@@ -63,4 +63,21 @@ describe('usePricingPreflight', () => {
     fireEvent.click(screen.getByText('Price'));
     expect(price).toHaveBeenCalledTimes(1);
   });
+
+  it('warns before pricing on a tenor-based curve dated after the As-Of, without holding the click', () => {
+    const price = vi.fn();
+    const anchored: DatedEntity = { kind: 'curve', name: 'Example · EUR ESTR discount', date: '2026-12-03', inlineRates: false, anchorsAtAsOf: true };
+    render(<Harness entities={[anchored]} initialAsOf="2025-01-15" price={price} />);
+    const warning = screen.getByTestId('pricing-date-warning');
+    expect(warning.textContent).toContain('dated after the As-Of 2025-01-15');
+    expect(screen.getByTestId('pricing-date-warning-item').textContent).toBe(
+      'Curve “Example · EUR ESTR discount” is dated 2026-12-03; it is rebuilt at 2025-01-15 from the market quotes of 2025-01-15.',
+    );
+    expect(screen.queryByTestId('pricing-date-check')).toBeNull();
+    fireEvent.click(screen.getByText('Price'));
+    expect(price).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByTestId('pricing-date-warning-set'));
+    expect(screen.getByTestId('as-of').textContent).toBe('2026-12-03');
+    expect(screen.queryByTestId('pricing-date-warning')).toBeNull();
+  });
 });

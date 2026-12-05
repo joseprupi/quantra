@@ -5,10 +5,10 @@ const { orchestratorGetMock } = vi.hoisted(() => ({ orchestratorGetMock: vi.fn()
 vi.mock('./api/orchestrator', () => ({ orchestratorGet: orchestratorGetMock }));
 
 import {
+  fetchDefaultAsOfInfo,
   fetchLatestRealDate,
   fetchLoadedPublicFeeds,
   resolveDefaultAsOf,
-  GBP_OIS_PREFIX,
   UST_OFFICIAL_PREFIX,
   clearLatestRealDateCache,
 } from './latestRealDate';
@@ -31,28 +31,15 @@ afterEach(() => {
 });
 
 describe('latestRealDate.fetchLatestRealDate', () => {
-  it('asks the BoE SONIA OIS prefix first and returns its date when loaded', async () => {
-    orchestratorGetMock.mockResolvedValue({ ok: true, data: { latest_date: '2026-07-14' } });
-    const date = await fetchLatestRealDate();
-    expect(date).toBe('2026-07-14');
-    // Wiring: it hits the latest-date endpoint with the real GBP OIS prefix.
-    const path = orchestratorGetMock.mock.calls[0][0] as string;
-    expect(path).toContain('/v1/market-data/latest-date');
-    expect(path).toContain(encodeURIComponent(GBP_OIS_PREFIX));
-    // BoE data present: the Treasury prefix is not asked.
+  it('without a prefix: the default date from default-as-of, never latest-date', async () => {
+    orchestratorGetMock.mockResolvedValue({ ok: true, data: { as_of: '2026-12-03', source: 'examples', market_data_date: '2026-12-03', examples_date: '2026-12-03', families: {} } });
+    expect(await fetchLatestRealDate()).toBe('2026-12-03');
     expect(orchestratorGetMock).toHaveBeenCalledTimes(1);
-  });
-
-  it('falls back to the US Treasury official date when no BoE data is loaded (BoE switch off)', async () => {
-    orchestratorGetMock.mockImplementation(async (path: string) =>
-      path.includes(encodeURIComponent(GBP_OIS_PREFIX))
-        ? { ok: true, data: { latest_date: null } }
-        : { ok: true, data: { latest_date: '2026-11-25' } },
-    );
-    expect(await fetchLatestRealDate()).toBe('2026-11-25');
-    const paths = orchestratorGetMock.mock.calls.map(c => c[0] as string);
-    expect(paths[0]).toContain(encodeURIComponent(GBP_OIS_PREFIX));
-    expect(paths[1]).toContain(encodeURIComponent(UST_OFFICIAL_PREFIX));
+    expect(orchestratorGetMock.mock.calls[0][0]).toBe('/v1/market-data/default-as-of');
+    const info = await fetchDefaultAsOfInfo();
+    expect(info?.market_data_date).toBe('2026-12-03');
+    // Cached: one request for every caller.
+    expect(orchestratorGetMock).toHaveBeenCalledTimes(1);
   });
 
   it('asks only the given prefix when one is passed', async () => {
@@ -62,8 +49,8 @@ describe('latestRealDate.fetchLatestRealDate', () => {
     expect(orchestratorGetMock.mock.calls[0][0]).toContain(encodeURIComponent(UST_OFFICIAL_PREFIX));
   });
 
-  it('returns null when the endpoint reports no data yet (latest_date: null)', async () => {
-    orchestratorGetMock.mockResolvedValue({ ok: true, data: { latest_date: null } });
+  it('returns null when the backend has no default date (as_of: null)', async () => {
+    orchestratorGetMock.mockResolvedValue({ ok: true, data: { as_of: null, source: null, market_data_date: null, examples_date: null } });
     expect(await fetchLatestRealDate()).toBeNull();
   });
 
@@ -73,8 +60,10 @@ describe('latestRealDate.fetchLatestRealDate', () => {
   });
 
   it('returns null on a malformed date', async () => {
-    orchestratorGetMock.mockResolvedValue({ ok: true, data: { latest_date: 'nope' } });
+    orchestratorGetMock.mockResolvedValue({ ok: true, data: { as_of: 'nope' } });
     expect(await fetchLatestRealDate()).toBeNull();
+    orchestratorGetMock.mockResolvedValue({ ok: true, data: { latest_date: 'nope' } });
+    expect(await fetchLatestRealDate(UST_OFFICIAL_PREFIX)).toBeNull();
   });
 });
 
@@ -102,29 +91,29 @@ describe('latestRealDate.fetchLoadedPublicFeeds', () => {
 });
 
 describe('latestRealDate.resolveDefaultAsOf', () => {
-  it('defaults As-Of to the latest real date when available', async () => {
-    orchestratorGetMock.mockResolvedValue({ ok: true, data: { latest_date: '2026-07-14' } });
+  it('uses the backend default date before DEFAULT_AS_OF', async () => {
+    orchestratorGetMock.mockResolvedValue({ ok: true, data: { as_of: '2026-12-03', source: 'examples', market_data_date: '2026-12-03', examples_date: '2026-12-03' } });
     setConfig({ defaultAsOf: '2025-01-15' });
-    expect(await resolveDefaultAsOf()).toBe('2026-07-14');
+    expect(await resolveDefaultAsOf()).toBe('2026-12-03');
   });
 
-  it('uses the US Treasury date when there is no BoE data, before DEFAULT_AS_OF', async () => {
-    orchestratorGetMock.mockImplementation(async (path: string) => ({
-      ok: true,
-      data: { latest_date: path.includes(encodeURIComponent(UST_OFFICIAL_PREFIX)) ? '2026-11-25' : null },
-    }));
-    setConfig({ defaultAsOf: '2025-01-15' });
-    expect(await resolveDefaultAsOf()).toBe('2026-11-25');
-  });
-
-  it('falls back to DEFAULT_AS_OF when there is no real date (latest_date: null)', async () => {
-    orchestratorGetMock.mockResolvedValue({ ok: true, data: { latest_date: null } });
-    setConfig({ defaultAsOf: '2025-01-15' });
+  it('no curve feed: the examples date the backend gives', async () => {
+    orchestratorGetMock.mockResolvedValue({ ok: true, data: { as_of: '2025-01-15', source: 'examples', market_data_date: null, examples_date: '2025-01-15', families: {} } });
+    setConfig({ defaultAsOf: '2024-06-03' });
     expect(await resolveDefaultAsOf()).toBe('2025-01-15');
   });
 
-  it('falls back to today when there is neither a real date nor a DEFAULT_AS_OF', async () => {
-    orchestratorGetMock.mockResolvedValue({ ok: true, data: { latest_date: null } });
+  it('falls back to DEFAULT_AS_OF when the backend has no date or the route is missing', async () => {
+    orchestratorGetMock.mockResolvedValue({ ok: true, data: { as_of: null } });
+    setConfig({ defaultAsOf: '2025-01-15' });
+    expect(await resolveDefaultAsOf()).toBe('2025-01-15');
+    clearLatestRealDateCache();
+    orchestratorGetMock.mockResolvedValue({ ok: false, httpStatus: 404, envelope: { code: 'not_found', error: 'x' } });
+    expect(await resolveDefaultAsOf()).toBe('2025-01-15');
+  });
+
+  it('falls back to today when there is neither a backend date nor a DEFAULT_AS_OF', async () => {
+    orchestratorGetMock.mockResolvedValue({ ok: true, data: { as_of: null } });
     setConfig(undefined);
     await atEachClock(async iso => {
       clearLatestRealDateCache();

@@ -4,7 +4,8 @@ import { Link } from 'react-router-dom';
 import PageShell from '../components/ui/PageShell';
 import { buttonClass } from '../components/ui/Button';
 import { DataOverviewStats, loadDataOverviewStats } from '../lib/storage/dataOverview';
-import { fetchLatestRealDate, fetchLoadedPublicFeeds } from '../lib/latestRealDate';
+import { fetchDefaultAsOfInfo, fetchLoadedPublicFeeds, type DefaultAsOfInfo } from '../lib/latestRealDate';
+import { marketDataStatus } from '../lib/marketDataStatus';
 
 const STARTERS = [
   {
@@ -43,14 +44,19 @@ const AREAS: Array<{ label: string; to: string; text: string }> = [
   { label: 'Calendar', to: '/calendar', text: 'Business days and holidays' },
 ];
 
+/** "1 credit curve", "2 credit curves". */
+export function count(n: number, one: string, many = `${one}s`): string {
+  return `${n.toLocaleString('en-US')} ${n === 1 ? one : many}`;
+}
+
 export default function Home() {
   const [stats, setStats] = useState<DataOverviewStats | null>(null);
-  const [latest, setLatest] = useState<string | null | undefined>(undefined);
+  const [dataInfo, setDataInfo] = useState<DefaultAsOfInfo | null | undefined>(undefined);
   const [feeds, setFeeds] = useState<string[]>([]);
 
   useEffect(() => {
     void loadDataOverviewStats().then(setStats).catch(() => setStats(null));
-    void fetchLatestRealDate().then(setLatest);
+    void fetchDefaultAsOfInfo().then(setDataInfo);
     void fetchLoadedPublicFeeds().then(setFeeds);
   }, []);
 
@@ -65,11 +71,7 @@ export default function Home() {
           every input that went into a number. This install runs as a single user, with no sign-in.
         </p>
         <p className="mt-2 text-sm text-fg-muted" data-testid="home-data-status">
-          {latest === undefined
-            ? 'Checking the market data…'
-            : latest
-              ? `Public market data is loaded up to ${latest}${feeds.length > 0 ? ` from ${feeds.join(', ')}` : ''}; the feeds update daily.`
-              : 'No public market data is loaded yet: the feeds load on start and then daily.'}{' '}
+          {dataInfo === undefined ? 'Checking the market data…' : marketDataStatus(dataInfo, feeds).home}{' '}
           <Link to="/quote-book" className="text-accent hover:underline">
             See the series
           </Link>
@@ -111,8 +113,18 @@ export default function Home() {
           <p className="text-sm text-fg-muted">Counting…</p>
         ) : (
           <p className="text-sm text-fg-secondary" data-testid="home-counts">
-            {stats.curves} curves · {stats.curveSets} curve sets · {stats.indices} indices · {stats.creditCurves} credit curves · {stats.volSurfaces} vol
-            surfaces · {stats.optionSheets} option sheets · {stats.commodityCurves} commodity curves · {stats.spotPrices} spot prices · {stats.swaptionModels} models · {products} trades
+            {[
+              count(stats.curves, 'curve'),
+              count(stats.curveSets, 'curve set'),
+              count(stats.indices, 'index', 'indices'),
+              count(stats.creditCurves, 'credit curve'),
+              count(stats.volSurfaces, 'vol surface'),
+              count(stats.optionSheets, 'option sheet'),
+              count(stats.commodityCurves, 'commodity curve'),
+              count(stats.spotPrices, 'spot price'),
+              count(stats.swaptionModels, 'model'),
+              count(products, 'trade'),
+            ].join(' · ')}
           </p>
         )}
         {stats && products === 0 ? (

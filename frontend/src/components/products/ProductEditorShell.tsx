@@ -57,6 +57,9 @@ export default function ProductEditorShell<R>({
   const thing = lowerWord(singular);
   const controller: EditorFrameController = {
     status: editor.status,
+    deleted: editor.deletedInfo
+      ? { name: editor.deletedInfo.name, deletedAt: editor.deletedInfo.deletedAt, restore: editor.restoreDeleted }
+      : null,
     thing,
     listPath: basePath,
     isNew: editor.isNew && !editor.isSaved,

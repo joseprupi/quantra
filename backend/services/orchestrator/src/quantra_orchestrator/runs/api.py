@@ -28,8 +28,8 @@ from quantra_orchestrator.data.routers import _bad_input
 from quantra_orchestrator.data.schemas import CountedPageMeta, PageMeta
 from quantra_orchestrator.portfolio import coverage as coverage_mod
 from quantra_orchestrator.portfolio.kinds import ProductKind
+from quantra_orchestrator.runs import causes, store
 from quantra_orchestrator.runs import sensitivity as sens
-from quantra_orchestrator.runs import store
 from quantra_orchestrator.runs.errors import (
     RunKindNotRerunnableError,
     SensitivityInvalidError,
@@ -37,6 +37,7 @@ from quantra_orchestrator.runs.errors import (
     SnapshotIncompleteError,
 )
 from quantra_orchestrator.runs.schemas import (
+    MAX_CAUSES,
     BookValueRequest,
     ErrorBucket,
     ResultStatus,
@@ -73,6 +74,12 @@ def _response(row: dict[str, Any]) -> RunResponse:
     data["timing"] = timing
     spec = data.get("sensitivity")
     data["sensitivity"] = spec.get("config") if isinstance(spec, dict) else None
+    warnings = data.pop("market_snapshot_warnings", None)
+    data["snapshot_warnings"] = [
+        w
+        for w in (warnings if isinstance(warnings, list) else [])
+        if isinstance(w, dict) and w.get("code") == "snapshot_item_after_as_of"
+    ]
     return RunResponse.model_validate(data)
 
 
@@ -233,6 +240,7 @@ async def create_run(
                 "refused": 0,
                 "failed": 0,
                 "timed_out": 0,
+                **_scenario_progress(positions, sensitivity_spec),
             },
             "timing": {"queued_at": datetime.now(UTC).isoformat()},
             "engine_version": ENGINE_VERSION,
@@ -246,6 +254,19 @@ async def create_run(
         },
     )
     return _response(await store.get_run(rw, ctx.uid, run_id))
+
+
+def _scenario_progress(positions: int, spec: dict[str, Any] | None) -> dict[str, int]:
+    """A sensitivity run's scenario passes in its progress (``RunProgress``).
+
+    Every position is valued once (``total``) and once per scenario that bumps
+    something (``scenarios``): ``scenario_total`` = positions x scenarios.
+    """
+
+    if spec is None:
+        return {}
+    scenarios = sum(1 for s in spec.get("scenarios") or [] if s.get("method") != "refused")
+    return {"scenarios": scenarios, "scenario_total": positions * scenarios, "scenario_done": 0}
 
 
 @router.post(
@@ -446,8 +467,57 @@ async def read_run(
     return _response(await store.get_run(ro, ctx.uid, run_id))
 
 
-def _result(row: dict[str, Any]) -> RunResult:
+def _error_cause(error: Any) -> dict[str, Any] | None:  # noqa: ANN401 -- stored JSON
+    if not isinstance(error, dict) or not error.get("code"):
+        return None
+    return causes.cause_of(
+        str(error["code"]), error.get("message"), error.get("details"), error.get("field")
+    )
+
+
+def _result(row: dict[str, Any], names: dict[str, str] | None = None) -> RunResult:
+    error = row.get("error")
+    cause = _error_cause(error)
+    if cause is not None and isinstance(error, dict):
+        row = {**row, "error": {**error, "cause": causes.with_names(cause, names or {})}}
     return RunResult.model_validate(row)
+
+
+async def _cause_names(
+    ro: AsyncEngine, owner_uid: str, found: list[dict[str, Any] | None]
+) -> dict[str, str]:
+    wanted = causes.missing_names(found)
+    return await store.object_names(ro, owner_uid, wanted) if wanted else {}
+
+
+def _cause_groups(
+    rows: list[dict[str, Any]], names: dict[str, str]
+) -> dict[tuple[str, str], dict[str, Any]]:
+    """Per (status, code): its causes with counts, most frequent first."""
+
+    groups: dict[tuple[str, str], dict[str, Any]] = {}
+    for r in rows:
+        detail = r.get("detail")
+        details = [detail] if isinstance(detail, dict) else []
+        cause = causes.with_names(
+            causes.cause_of(str(r["code"]), r.get("message"), details, r.get("field")), names
+        )
+        n_more = int(r.get("n_details") or 0) - 1
+        if n_more > 0 and cause.get("type") in ("market_object_missing", "quote_missing"):
+            cause["more"] = n_more
+        group = groups.setdefault((str(r["status"]), str(r["code"])), {"causes": {}, "details": {}})
+        key = causes.cause_key(cause)
+        have = group["causes"].get(key)
+        if have is None:
+            group["causes"][key] = {**cause, "count": int(r["count"])}
+            group["details"][key] = details or None
+        else:
+            have["count"] += int(r["count"])
+    for group in groups.values():
+        ordered = sorted(group["causes"].items(), key=lambda kv: -int(kv[1]["count"]))
+        group["ordered"] = [c for _k, c in ordered]
+        group["sample_details"] = group["details"][ordered[0][0]] if ordered else None
+    return groups
 
 
 @router.get(
@@ -495,8 +565,9 @@ async def run_results(
         limit=limit,
         offset=offset,
     )
+    names = await _cause_names(ro, ctx.uid, [_error_cause(r.get("error")) for r in rows])
     return RunResultPage(
-        items=[_result(r) for r in rows],
+        items=[_result(r, names) for r in rows],
         page=CountedPageMeta(
             limit=limit,
             offset=offset,
@@ -550,6 +621,20 @@ async def run_summary(
 ) -> RunSummary:
     run = await store.get_run(ro, ctx.uid, run_id)
     agg = await store.summary_rows(ro, run_id)
+    cause_rows = await store.error_cause_rows(ro, run_id)
+    names = await _cause_names(
+        ro,
+        ctx.uid,
+        [
+            causes.cause_of(
+                str(r["code"]),
+                r.get("message"),
+                [r["detail"]] if isinstance(r.get("detail"), dict) else [],
+            )
+            for r in cause_rows
+        ],
+    )
+    cause_groups = _cause_groups(cause_rows, names)
     by_currency = _buckets(agg["currency"], agg["currency_ccy"])
     counts = ResultTotals(
         priced=sum(b.priced for b in by_currency),
@@ -573,15 +658,26 @@ async def run_summary(
         by_currency=by_currency,
         by_product=_buckets(agg["product"], agg["product_ccy"]),
         by_book=_buckets(agg["book"], agg["book_ccy"]),
-        errors=[
-            ErrorBucket(
-                status=e["status"],
-                code=e["code"],
-                count=int(e["count"]),
-                sample_message=e["sample_message"],
-            )
-            for e in agg["errors"]
-        ],
+        errors=[_error_bucket(e, cause_groups) for e in agg["errors"]],
+    )
+
+
+def _error_bucket(e: dict[str, Any], groups: dict[tuple[str, str], dict[str, Any]]) -> ErrorBucket:
+    group = groups.get((str(e["status"]), str(e["code"]))) or {}
+    ordered: list[dict[str, Any]] = group.get("ordered") or []
+    listed = ordered[:MAX_CAUSES]
+    count = int(e["count"])
+    return ErrorBucket(
+        status=e["status"],
+        code=e["code"],
+        count=count,
+        sample_message=e["sample_message"],
+        cause=(
+            {k: v for k, v in listed[0].items() if k != "count"} if listed else None  # type: ignore[arg-type]
+        ),
+        causes=listed,  # type: ignore[arg-type]
+        causes_more=max(0, count - sum(int(c["count"]) for c in listed)),
+        sample_details=group.get("sample_details"),
     )
 
 

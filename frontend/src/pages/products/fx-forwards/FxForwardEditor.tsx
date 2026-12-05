@@ -5,7 +5,7 @@
 // id, an inline spot as a typed rate or a market-data series).
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { EntityEditorShell, useEntityEditor, type EntityAdapter } from '../../../components/entity';
+import { EntityEditorShell, deletedFromVersions, useEntityEditor, type EntityAdapter } from '../../../components/entity';
 import CurveSetSelector from '../../../components/products/CurveSetSelector';
 import { usePricingPreflight } from '../../../components/products/PricingDateCheck';
 import ProductResult from '../../../components/products/ProductResult';
@@ -75,6 +75,7 @@ export const fxForwardAdapter: EntityAdapter<FxForwardForm> = {
     unwrapResult(await fxForwards.delete(f.id!));
   },
   restore: async id => unwrapResult(await fxForwards.restore(id)),
+  findDeleted: id => deletedFromVersions(FX_FORWARDS_PATH)(id),
   validate: f => (f.name.trim() ? (fxForwardProblems(f)[0] ?? null) : 'Enter a name.'),
   comparable: f => ({ name: f.name.trim(), ...savedRequestOf(f) }),
 };

@@ -43,8 +43,8 @@ describe('provenance — provider attribution', () => {
   });
 
   it('labels legacy synthetic rows distinctly, never as an official feed', () => {
-    expect(providerLabel('synthetic')).toBe('Synthetic (legacy)');
-    expect(providerLabel('SYNTHETIC')).toBe('Synthetic (legacy)');
+    expect(providerLabel('synthetic')).toBe('Synthetic');
+    expect(providerLabel('SYNTHETIC')).toBe('Synthetic');
     expect(isSyntheticLegacy('synthetic')).toBe(true);
     expect(isSyntheticLegacy('Synthetic')).toBe(true);
     expect(isSyntheticLegacy('fred')).toBe(false);

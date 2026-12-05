@@ -6,8 +6,9 @@ after ``md-roll-curve-dates``; by hand ``docker compose run --rm snapshot-eod``)
 
 What it does:
 
-1. ``as_of`` = ``--as-of`` if given, else the latest ingested business day
-   (``GET /v1/market-data/latest-date``); nothing ingested → nothing to do.
+1. ``as_of`` = ``--as-of`` if given, else the default pricing date
+   (``GET /v1/market-data/default-as-of``: the date the seeded examples and
+   the rolled curves are at, the portal's default As-Of); none → nothing to do.
 2. If a live ``auto_eod`` snapshot already exists for that date, check that
    its newest one still covers every market object the positions of the books
    flagged ``eod`` read (``GET /v1/market-snapshots/{id}/coverage``). It does:
@@ -51,9 +52,16 @@ def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
 
 
 async def _latest_date(client: httpx.AsyncClient) -> date | None:
-    resp = await client.get("/v1/market-data/latest-date")
+    """The default pricing date (``/v1/market-data/default-as-of``).
+
+    Not ``latest-date`` without a filter: that is the freshest day of any series
+    (synthetic and FX fixings are dated today), a date the rolled curves and
+    the examples need not be at.
+    """
+
+    resp = await client.get("/v1/market-data/default-as-of")
     resp.raise_for_status()
-    raw = resp.json().get("latest_date")
+    raw = resp.json().get("as_of")
     return date.fromisoformat(raw) if raw else None
 
 

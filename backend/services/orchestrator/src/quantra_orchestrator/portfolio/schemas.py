@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import re
 from datetime import date, datetime
-from typing import Annotated, Any, Literal
+from typing import Annotated, Any, Literal, Self
 from uuid import UUID
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, model_validator
@@ -290,6 +290,9 @@ class UnresolvedQuote(BaseModel):
 
 
 class SnapshotWarning(BaseModel):
+    """A market object the snapshot holds whose own date is after the snapshot's ``as_of``:
+    pricing with it at the snapshot's date is refused (``pricing_as_of_mismatch``)."""
+
     model_config = ConfigDict(extra="forbid")
 
     code: Literal["snapshot_item_after_as_of"]
@@ -299,6 +302,36 @@ class SnapshotWarning(BaseModel):
     field: str
     date: _Date
     as_of: _Date
+    message: str | None = Field(default=None, description="The warning in one sentence.")
+    cause: dict[str, Any] | None = Field(
+        default=None,
+        description=(
+            "As a run result's ``error.cause``: ``type`` snapshot_item_after_as_of, "
+            "``object_kind``, ``object_id``, ``object_name``, ``date``, ``as_of``."
+        ),
+    )
+
+    @model_validator(mode="after")
+    def _explain(self) -> Self:
+        label = self.name or str(self.id)
+        if self.message is None:
+            self.message = (
+                f"{self.kind.replace('_', ' ').capitalize()} {label!r} is dated "
+                f"{self.date.isoformat()} ({self.field}), after the snapshot's date "
+                f"{self.as_of.isoformat()}: trades that read it can be refused on this snapshot "
+                "(pricing_as_of_mismatch)."
+            )
+        if self.cause is None:
+            self.cause = {
+                "type": "snapshot_item_after_as_of",
+                "object_kind": self.kind,
+                "object_id": str(self.id),
+                "object_name": self.name,
+                "field": self.field,
+                "date": self.date.isoformat(),
+                "as_of": self.as_of.isoformat(),
+            }
+        return self
 
 
 class MarketSnapshotResponse(EntityTimestamps):

@@ -7,7 +7,10 @@
 //     "Price anyway" (which sends the request as before, so the backend's
 //     typed 422 is shown as today);
 //   - an inline-rate curve dated more than a year before the As-Of shows a
-//     soft note (no block).
+//     soft note (no block);
+//   - a tenor-based curve (or curve set) dated after the As-Of prices (the
+//     API rebuilds it at the As-Of) but a warning says so before the click,
+//     with "Set As-Of to <date>" to price on the curve's own date.
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { checkPricingDates, type DatedEntity, type PricingDateCheck as Check } from '../../lib/dateCoherence';
 
@@ -57,7 +60,7 @@ export function usePricingPreflight({
   }, [price]);
 
   const panel =
-    blocked || check.stale.length > 0 ? (
+    blocked || check.stale.length > 0 || (check.anchoredAfter?.length ?? 0) > 0 ? (
       <PricingDateCheckPanel
         check={check}
         asOf={asOf}
@@ -164,6 +167,32 @@ export function PricingDateCheckPanel({
               className="rounded-md border border-warn-line bg-surface-raised px-3 py-1.5 text-xs font-medium text-warn hover:bg-warn-tint"
             >
               Price anyway
+            </button>
+          </div>
+        </div>
+      )}
+      {(check.anchoredAfter?.length ?? 0) > 0 && check.after.length === 0 && (
+        <div role="status" data-testid="pricing-date-warning" className="rounded-lg border border-warn-line bg-warn-tint/60 px-3 py-2.5 text-xs">
+          <p className="font-medium text-warn">
+            {check.anchoredAfter!.length === 1 ? 'An input is' : 'Inputs are'} dated after the As-Of {asOf}: the price will not be the one of{' '}
+            {check.anchoredAfter!.length === 1 ? 'its' : 'their'} own date.
+          </p>
+          <ul className="mt-1 space-y-0.5 text-warn">
+            {check.anchoredAfter!.map((e) => (
+              <li key={`${e.kind}:${e.name}`} data-testid="pricing-date-warning-item">
+                {capitalise(e.kind)} “{e.name}” is dated {e.date}; it is rebuilt at {asOf}
+                {e.inlineRates ? ` with the rates typed for ${e.date}` : ` from the market quotes of ${asOf}`}.
+              </li>
+            ))}
+          </ul>
+          <div className="mt-2 flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => onSetAsOf(check.anchoredAfter!.map((e) => e.date).sort().reverse()[0])}
+              className="rounded-md bg-accent px-3 py-1.5 text-xs font-medium text-accent-fg hover:bg-accent-hover"
+              data-testid="pricing-date-warning-set"
+            >
+              Set As-Of to {check.anchoredAfter!.map((e) => e.date).sort().reverse()[0]}
             </button>
           </div>
         </div>

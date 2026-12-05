@@ -37,7 +37,10 @@ const swapPoint = (n: number, rate: number) => ({
 });
 vi.mock('../../../../../lib/storage/curveSets', () => ({
   getSavedCurveSets: () => [{ id: 'cs_usd', name: 'USD set', currency: 'USD', refs: [] }, { id: 'cs_eur', name: 'EUR set', currency: 'EUR', refs: [] }],
-  resolveCurveSetCurves: () => [
+  // Only the EUR set forwards EURIBOR_6M (the USD set is listed first).
+  resolveCurveSetCurves: (cs: { id: string }) => cs.id !== 'cs_eur' ? [
+    { id: 'usd_disc', role: 'discount', day_counter: 'Actual365Fixed', interpolator: 'LogLinear', bootstrap_trait: 'Discount', reference_date: '2026-11-19', points: [] },
+  ] : [
     { id: 'eur_disc', role: 'discount', day_counter: 'Actual365Fixed', interpolator: 'LogLinear', bootstrap_trait: 'Discount', reference_date: '2026-11-19', points: [swapPoint(2, 0.025), swapPoint(30, 0.03)] },
     { id: 'eur_fwd', role: 'forward', day_counter: 'Actual365Fixed', interpolator: 'LogLinear', bootstrap_trait: 'Discount', reference_date: '2026-11-19', points: [swapPoint(2, 0.027), swapPoint(30, 0.032)] },
   ],
@@ -107,7 +110,7 @@ describe('SwaptionPipeline (orchestrator mocked)', () => {
     expect(screen.getByTestId('sw-cube-table')).toHaveAttribute('data-rows', '2');
     expect(screen.getByTestId('sw-steps-input')).toHaveAttribute('data-status', 'done');
 
-    // 2 Fit: the curve set in the cube's currency is picked; the cube as the surface (no engine call), then 3 Surface reads it.
+    // 2 Fit: the curve set that forwards the cube's float index is picked; the cube as the surface (no engine call), then 3 Surface reads it.
     await waitFor(() => expect(screen.getByTestId('sw-curve-set')).toHaveValue('cs_eur'));
     await waitFor(() => expect(screen.getByTestId('sw-float-index')).toHaveValue('EURIBOR_6M'));
     fireEvent.click(screen.getByTestId('sw-run-fit'));

@@ -29,6 +29,7 @@ from typing import Any
 
 import pytest
 
+from quantra_common import commodity_examples
 from quantra_md_ingester.roll import DEFAULT_ROLL_TARGETS
 from quantra_orchestrator.pricing._translator import build_index_registry, translate_curve
 from quantra_orchestrator.pricing.swap_ir.models import ResolvedCurve
@@ -388,7 +389,19 @@ def seed_commodity_example_data() -> dict[str, Any]:
 async def test_commodity_examples_are_seeded_unmarked_and_linked() -> None:
     client = _StatefulClient()
     await seed.Seeder(client).seed_examples()
-    posted = {path: [p for q, p in client.posted if q == path] for path, _ in client.posted}
+    posted = {
+        path: [p for q, p in client.posted if q == path and "(rolling)" not in p["name"]]
+        for path, _ in client.posted
+    }
+    rolling = [p for _q, p in client.posted if "(rolling)" in p["name"]]
+    # The example books' rolling commodity market: one curve, three swaps,
+    # no marker (rolled by their creation reason), discounted on the example
+    # USD SOFR curve.
+    assert sorted(p["name"] for p in rolling) == sorted(
+        [commodity_examples.CURVE_NAME, *(r[0] for r in commodity_examples.SWAP_RECIPES)]
+    )
+    for payload in rolling:
+        assert seed.SEED_MARKER_KEY not in json.dumps(payload)
     # 5 outright curves + 2 basis curves (engine .3) + SYN_AVG, SYN_CL built from
     # averages and a SYN_BAS spread curve (engine .4); 2 spot prices (one built
     # from average quotes) + 3 of engine .4 (own holidays, a base and a basis
@@ -664,7 +677,8 @@ async def test_portfolio_examples_hold_the_trade_record_rows() -> None:
     assert {wrappers[p["trade_id"]] for p in held} == trade_ids
     commodity = client.positions[f"/v1/books/{books['Example · Commodities']['id']}/positions"]
     assert {p["product_kind"] for p in commodity} == {"commodity_swaps"}
-    assert len(commodity) == len(seed_commodity_example_data()["swaps"])
+    # The rolling swaps (the dated engine examples stay out of the books).
+    assert len(commodity) == len(commodity_examples.SWAP_RECIPES)
 
     snaps = client.rows["/v1/market-snapshots"]
     assert [s["name"] for s in snaps] == [f"Example · EOD {seed.EXAMPLE_ANCHOR.isoformat()}"]

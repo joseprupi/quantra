@@ -74,6 +74,10 @@ function adapterFor(server: Server): EntityAdapter<Thing> {
     update: t => server.update(t),
     remove: t => server.remove(t.id as string),
     restore: id => server.restore(id),
+    findDeleted: async id => {
+      const r = server.rows.get(id);
+      return r?.deleted ? { name: r.name, deletedAt: '2026-12-01T10:00:00Z' } : null;
+    },
     validate: t => (t.name.trim() ? null : 'Enter a name.'),
   };
 }
@@ -251,6 +255,35 @@ describe('entity editor lifecycle', () => {
     await user.click(screen.getByText('Restore'));
     expect(await screen.findByTestId('restored-notice')).toBeTruthy();
     expect(await screen.findByText('Alpha', { selector: 'a' })).toBeTruthy();
+  });
+
+  it('a deleted entity keeps its page: it says so and Restore (button or menu) opens it again', async () => {
+    const server = makeServer([
+      { id: 'a', name: 'Alpha', rate: 1 },
+      { id: 'b', name: 'Beta', rate: 2 },
+    ]);
+    server.rows.get('a')!.deleted = true;
+    server.rows.get('b')!.deleted = true;
+    const user = userEvent.setup();
+    renderApp(server, '/things/a');
+    const state = await screen.findByTestId('entity-deleted-state');
+    expect(screen.getByTestId('entity-title')).toHaveTextContent('Alpha');
+    expect(screen.getByTestId('entity-status')).toHaveTextContent('Deleted');
+    expect(within(state).getByTestId('entity-deleted-notice')).toHaveTextContent(/This thing was deleted on .*Restore it/);
+    expect(screen.queryByTestId('not-found')).toBeNull();
+    await user.click(screen.getByTestId('entity-restore'));
+    expect(server.restore).toHaveBeenCalledWith('a');
+    expect(await screen.findByLabelText('rate')).toHaveValue('1');
+    expect(screen.queryByTestId('entity-deleted-state')).toBeNull();
+    expect(screen.getByTestId('entity-status')).not.toHaveTextContent('Deleted');
+
+    cleanup();
+    renderApp(server, '/things/b');
+    await screen.findByTestId('entity-deleted-state');
+    await user.click(screen.getByTestId('entity-menu'));
+    await user.click(screen.getByTestId('entity-menu-restore'));
+    expect(await screen.findByLabelText('rate')).toHaveValue('2');
+    expect(server.rows.get('b')!.deleted).toBe(false);
   });
 
   it('unknown id shows a not-found state with the way back', async () => {

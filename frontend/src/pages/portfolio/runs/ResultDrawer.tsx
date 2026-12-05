@@ -93,9 +93,9 @@ export default function ResultDrawer({ result, onClose }: { result: RunResult; o
         {result.error ? (
           <section aria-label="Why it was not valued" className="rounded-lg border border-error-line bg-error-tint p-3" data-testid="result-drawer-error">
             <p className="text-sm text-fg" data-testid="result-drawer-reason">
-              {(result.status === 'timed_out' ? plainReason('timed_out') : plainReason(result.error.code, result.error.details, result.error.field)).text}
+              {(result.status === 'timed_out' ? plainReason('timed_out') : plainReason(result.error.code, result.error.details, result.error.field, result.error.cause)).text}
             </p>
-            <details className="mt-2">
+            {technical ? <details className="mt-2">
               <summary className="cursor-pointer text-xs text-fg-muted">Error details</summary>
               <p className="mt-1 font-mono text-xs font-semibold text-error" data-testid="result-drawer-code">
                 {result.error.code}
@@ -103,7 +103,7 @@ export default function ResultDrawer({ result, onClose }: { result: RunResult; o
               <p className="mt-1 text-xs text-fg">{result.error.message}</p>
               {result.error.field ? <p className="mt-1 text-xs text-fg-muted">Field: {result.error.field}</p> : null}
               {result.error.details?.length ? <Json value={result.error.details} /> : null}
-            </details>
+            </details> : null}
           </section>
         ) : null}
 

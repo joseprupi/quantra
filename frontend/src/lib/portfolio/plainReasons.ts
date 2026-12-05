@@ -11,7 +11,12 @@
  * the report (backend asks).
  */
 
+import type { components } from '../api/_generated/orchestrator';
+
 export type ErrorDetails = Array<Record<string, unknown>> | null | undefined;
+
+/** The backend's structured cause of a refusal (`error.cause`), read field by field: never parsed from sentences. */
+export type ErrorCause = (Partial<components['schemas']['ErrorCause']> & { type?: string }) | null | undefined;
 
 export interface PlainReason {
   /** One sentence: what is missing and what to do. */
@@ -45,6 +50,9 @@ const KIND_NOUN: Record<string, string> = {
   commodity_curve: 'commodity curve',
   commodity_spot_price: 'commodity spot price',
   quote: 'market quote',
+  curve_set: 'curve set',
+  snapshot: 'market snapshot',
+  spot: 'spot price',
 };
 
 /** The shared kind of a product-specific code (`swap_ir_curve_not_found` → `curve_not_found`). */
@@ -72,7 +80,123 @@ function baseCode(code: string): string {
   return code;
 }
 
-export function plainReason(code: string | null | undefined, details?: ErrorDetails, field?: string | null): PlainReason {
+const field_ = (f: string) => f.replace(/_/g, ' ');
+
+/** "the curve “Example · EUR ESTR”" (or "a curve" without a name). */
+function objectLabel(cause: NonNullable<ErrorCause>, article: 'the' | 'a' = 'the'): string {
+  const kind = str(cause.object_kind);
+  const noun = kind ? KIND_NOUN[kind] ?? field_(kind) : 'market data';
+  const name = str(cause.object_name);
+  if (name) return `the ${noun} “${name}”`;
+  return article === 'a' ? `a ${noun}` : `the ${noun}`;
+}
+
+const capital = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
+const others = (more: unknown, noun: string) => {
+  const n = typeof more === 'number' ? more : 0;
+  return n > 0 ? ` (and ${n.toLocaleString('en-US')} other ${noun}${n === 1 ? '' : 's'})` : '';
+};
+
+/**
+ * One plain sentence from the backend's structured cause (`error.cause`):
+ * which market object is missing and for which date, the engine's own text
+ * for an engine refusal, the snapshot item dated after the snapshot. Null for
+ * `other` or an unknown type (the caller falls back to the code).
+ */
+export function plainCause(cause: ErrorCause): PlainReason | null {
+  if (!cause || !cause.type) return null;
+  const date = str(cause.date);
+  const asOf = str(cause.as_of);
+  switch (cause.type) {
+    case 'market_object_dated': {
+      const what = capital(objectLabel(cause, 'a'));
+      if (!date || !asOf) return null;
+      if (cause.relation === 'before')
+        return { text: `${what} is dated ${date}, after the valuation date ${asOf}: value on ${date} or later, or rebuild it for ${asOf}.`, specific: true };
+      return { text: `${what} is dated ${date} and prices only on that date; the valuation date is ${asOf}: value on ${date}, or rebuild it for ${asOf}.`, specific: true };
+    }
+    case 'market_object_missing': {
+      const what = objectLabel(cause, 'a');
+      const role = str(cause.role);
+      const roleText = role ? ` (${field_(role)})` : '';
+      const more = others(cause.more, 'object');
+      if (cause.where === 'snapshot')
+        return { text: `The snapshot does not hold ${what}${roleText} this trade uses${more}: build a snapshot that includes it, or value without the snapshot.`, specific: !!str(cause.object_name) };
+      const reason = str(cause.reason);
+      return {
+        text: `${capital(what)}${roleText} this trade uses could not be read${reason ? ` (${reason})` : ''}${more}: check it on the trade page (it may have been deleted).`,
+        specific: !!str(cause.object_name),
+      };
+    }
+    case 'quote_missing': {
+      const quote = str(cause.quote_id);
+      if (!quote) return null;
+      return {
+        text: `Market quote ${quote} has no value${date ? ` on ${date}` : ''}${others(cause.more, 'quote')}: add it in the Quote Book, or value on another date.`,
+        specific: true,
+      };
+    }
+    case 'fixing_missing': {
+      const index = str(cause.index);
+      if (!index) return null;
+      return { text: `No fixing for ${indexName(index)}${date ? ` on ${date}` : ''}: add the fixing to the index, or value on a later date that has it.`, specific: !!date };
+    }
+    case 'invalid_market_input': {
+      const f = str(cause.field);
+      const value = str(cause.value);
+      const allowed = Array.isArray(cause.allowed) && cause.allowed.length ? cause.allowed.map(String).join(', ') : null;
+      return {
+        text: `${capital(objectLabel(cause, 'a'))} holds a value the pricer cannot use${f ? ` in ${field_(f)}` : ''}${value ? ` (${value}${allowed ? `; allowed: ${allowed}` : ''})` : ''}: correct it, then value again.`,
+        specific: !!str(cause.object_name) || !!f,
+      };
+    }
+    case 'engine_refused': {
+      const msg = str(cause.engine_message);
+      const where = [
+        str(cause.object_name) ? `on ${str(cause.object_name)}` : null,
+        str(cause.period) ? `period ${str(cause.period)}` : str(cause.period_index) ? `period ${str(cause.period_index)}` : null,
+        str(cause.month) ? `month ${str(cause.month)}` : null,
+        str(cause.field) ? `field ${field_(str(cause.field) as string)}` : null,
+      ].filter(Boolean);
+      return {
+        text: `The pricing engine refused this trade${where.length ? ` (${where.join(', ')})` : ''}${msg ? `: “${msg}”` : ''}. Check the trade and the market data it uses.`,
+        specific: !!msg,
+      };
+    }
+    case 'engine_unavailable':
+      return plainReason('engine_unavailable');
+    case 'timed_out':
+      return plainReason('timed_out');
+    case 'trade_incomplete': {
+      const list = Array.isArray(cause.fields) && cause.fields.length ? cause.fields.map(f => field_(String(f))).join(', ') : str(cause.field) ? field_(str(cause.field) as string) : null;
+      return { text: list ? `The trade is incomplete (${list}): fill it in on the trade page.` : 'The trade is incomplete: fill in the missing fields on the trade page.', specific: !!list };
+    }
+    case 'trade_invalid': {
+      const f = str(cause.field);
+      return { text: f ? `A trade field is not valid (${field_(f)}): correct it on the trade page.` : 'A trade field is not valid: correct it on the trade page.', specific: !!f };
+    }
+    case 'trade_missing':
+      return plainReason('trade_not_found');
+    case 'snapshot_item_after_as_of': {
+      const f = str(cause.field);
+      if (!date || !asOf) return null;
+      return {
+        text: `${capital(objectLabel(cause, 'a'))} is dated ${date}${f ? ` (${field_(f)})` : ''}, after the snapshot's date ${asOf}: trades that read it can be refused on this snapshot.`,
+        specific: true,
+      };
+    }
+    default:
+      return null;
+  }
+}
+
+/**
+ * The plain sentence for a refusal: from the structured `cause` when the
+ * backend sends one, else from the code and its details.
+ */
+export function plainReason(code: string | null | undefined, details?: ErrorDetails, field?: string | null, cause?: ErrorCause): PlainReason {
+  const fromCause = plainCause(cause);
+  if (fromCause) return fromCause;
   const c = baseCode(code ?? '');
   switch (c) {
     case 'missing_required_fixing': {

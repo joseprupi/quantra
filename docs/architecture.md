@@ -98,8 +98,14 @@ branch on `code`; `error` is for people. Pricing errors also carry
 `md.quote_points` under canonical series ids (for example
 `USD.RATES.UST.OFFICIAL.10Y.PAR`). The `roll-curve-dates` job then moves the
 reference date of curves built on those series (and of the example
-entities) to the latest ingested business day, so the portal's default
-As-Of always has data. Users add their own series and values through the
+entities) to one shared date: the latest day on which every loaded curve
+family (US Treasury; Bank of England SONIA OIS with `QUANTRA_BOE_DATA=1`)
+has a complete set of values, so a day one market is closed (a UK business
+day that is a US holiday) is never chosen. The end-of-day snapshot and the
+portal's default As-Of use the same date
+(`GET /v1/market-data/default-as-of`: the date the examples are at, else
+that market-data date). When no curve family has data (the feeds did not
+load) nothing rolls and the examples keep their seeded date. Users add their own series and values through the
 import and series routes; they live in the same catalogue, tagged with their
 source.
 

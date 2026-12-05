@@ -26,6 +26,9 @@
 x-runtime-env: &runtime-env
   ENV: dev
   LOG_LEVEL: ${LOG_LEVEL:-INFO}
+  # Which curve families set the default pricing date (BoE OIS only when 1);
+  # the same switch the ingesters and the roll job read.
+  QUANTRA_BOE_DATA: ${QUANTRA_BOE_DATA:-0}
 
 # In-network DSNs. A password containing URL-reserved characters (@ : / ? #)
 # must be percent-encoded in the corresponding *_PASSWORD variable.
@@ -289,7 +292,8 @@ services:
 
   # seed-option-sheets: the two published option sheets and five generated
   # synthetic ones, priced on the seeded USD Treasury curve at its rolled
-  # date. Idempotent by name; a sheet that cannot be generated is a warning.
+  # date. Idempotent by name; a sheet that cannot be generated is reported
+  # (INCOMPLETE line, exit code 3).
   seed-option-sheets:
     image: ${REGISTRY:-ghcr.io/joseprupi}/quantra-orchestrator:${QUANTRA_VERSION:?set QUANTRA_VERSION in .env}
     platform: linux/amd64

@@ -91,14 +91,10 @@ function SwaptionPipeline() {
   const cube = loaded?.cube ?? null;
   useEffect(() => {
     if (!cube?.swap_index_id) return;
-    pricing.setSwapIndexId(cube.swap_index_id);
-    // The forwards come from the curve set: start on one in the cube's currency
+    // The forwards come from the curve set: until the user picks one, the
+    // workbench starts on a set that forwards the swap index's float index
     // (a link from the list sets the surface's own curve set afterwards).
-    const ccy = currencyOf(cube.swap_index_id, '');
-    if (ccy && pricing.curveSet?.currency !== ccy) {
-      const match = pricing.curveSets.find((cs) => cs.currency === ccy);
-      if (match) pricing.setSelectedCurveSetId(match.id);
-    }
+    pricing.setSwapIndexId(cube.swap_index_id);
   }, [cube?.swap_index_id, pricing.curveSets.length]);
 
   const market: CubeMarketInputs = {
@@ -360,6 +356,11 @@ function SwaptionPipeline() {
               </select>
             </label>
           </div>
+          {pricing.forwardingCurveNote ? (
+            <p role="status" className="rounded-lg border border-warn-line bg-warn-tint px-3 py-2 text-xs text-warn" data-testid="sw-forwarding-note">
+              {pricing.forwardingCurveNote}
+            </p>
+          ) : null}
           <fieldset className="space-y-1 text-xs" data-testid="sw-method">
             <legend className="text-fg-secondary mb-1">Method</legend>
             <label className="flex items-center gap-2">

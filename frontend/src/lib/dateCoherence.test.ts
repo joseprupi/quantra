@@ -93,6 +93,13 @@ describe('checkPricingDates', () => {
     ]);
     expect(check.after.map((e) => `${e.kind}:${e.name}`)).toEqual(['vol surface:EUR SABR cube']);
   });
+
+  it('lists the anchored content dated after the as-of for a warning (not a hold)', () => {
+    const check = checkPricingDates('2025-01-15', [curveEntity(curve({ name: 'EUR ESTR', reference_date: '2026-12-03', points: [inlinePoint] }))]);
+    expect(check.after).toEqual([]);
+    expect(check.anchoredAfter?.map((e) => `${e.name}:${e.date}`)).toEqual(['EUR ESTR:2026-12-03']);
+    expect(checkPricingDates('2026-12-03', [curveEntity(curve({ name: 'EUR ESTR', reference_date: '2026-12-03', points: [inlinePoint] }))]).anchoredAfter).toBeUndefined();
+  });
 });
 
 describe('curveHasInlineRates', () => {

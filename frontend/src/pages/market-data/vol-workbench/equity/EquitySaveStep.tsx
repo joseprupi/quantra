@@ -94,7 +94,7 @@ export default function EquitySaveStep({
                 />
                 <span className="text-fg-muted">{entry.kind}</span>
                 <span className="text-fg-disabled">
-                  {String(prov.method ?? '')} · as of {String(prov.as_of_date ?? '')} · spot {String(prov.spot ?? '')} · {prov.licensed ? 'from licensed quotes' : 'from pasted quotes'} · engine {String(prov.engine_version ?? '')}
+                  {String(prov.method ?? '')} · as of {String(prov.as_of_date ?? '')} · spot {String(prov.spot ?? '')} · {quotesOrigin(Boolean(prov.licensed), sheet)} · engine {String(prov.engine_version ?? '')}
                 </span>
                 <button type="button" className={formStyles.secondaryButton} disabled={!!id || savingName !== null} onClick={() => void save(i)} data-testid={`eq-save-surface-${entry.kind}`}>
                   {id ? 'Saved' : savingName === entry.name ? 'Saving…' : 'Save surface'}
@@ -120,4 +120,11 @@ export default function EquitySaveStep({
       )}
     </StepCard>
   );
+}
+
+/** Where the calibrated quotes came from, for the Save card. */
+export function quotesOrigin(licensed: boolean, sheet: { kind?: string; name?: string } | null | undefined): string {
+  if (licensed) return 'from licensed quotes';
+  if (sheet?.kind === 'entity') return sheet.name ? `from the saved sheet “${sheet.name}”` : 'from a saved sheet';
+  return 'from pasted quotes';
 }

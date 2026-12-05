@@ -136,6 +136,13 @@ describe('report state', () => {
     expect(at({ stage: 'finished', runs: {} }, 'done')).toBe(1);
   });
 
+  it('follows every valuation (A, B and all passes) when the backend counts them', () => {
+    const at = (progress: unknown, status = 'running') => reportProgressFraction({ status, progress } as PnlReport);
+    // Roll stage with 13 passes: 14 of A + B done, 30 of 87 pass valuations.
+    expect(at({ stage: 'roll', runs: {}, roll: { done: 30, total: 87, passes: 13 }, overall_total: 101, overall_done: 44 })).toBeCloseTo(44 / 101);
+    expect(at({ stage: 'runs', runs: {}, overall_total: 21, overall_done: 0, overall_estimated: true })).toBe(0);
+  });
+
   it('names the currencies without an FX rate from the report', () => {
     expect(fxMissingCurrencies({ fx_missing: false } as PnlReport)).toEqual([]);
     expect(fxMissingCurrencies({ fx_missing_currencies: [] as string[] })).toEqual([]);

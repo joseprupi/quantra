@@ -17,6 +17,7 @@ import math
 import zipfile
 from datetime import UTC, date, datetime
 
+import pytest
 from openpyxl import Workbook
 
 from quantra_md_ingester.connectors.boe_ois_curve import BoeOisCurveAdapter
@@ -192,3 +193,57 @@ def test_empty_specs_returns_empty_without_download() -> None:
             raise AssertionError("must not download for empty specs")
 
     assert _Boom().fetch_series([], as_of=date(2026, 7, 14)) == []
+
+
+def _sheet_book(sheets: tuple[str, ...]) -> bytes:
+    """A workbook with these sheets and no data (an older layout)."""
+
+    wb = Workbook()
+    wb.active.title = sheets[0]
+    for name in sheets[1:]:
+        wb.create_sheet(name)
+    buf = io.BytesIO()
+    wb.save(buf)
+    return buf.getvalue()
+
+
+def _archive_zip(extra: dict[str, bytes]) -> bytes:
+    """An archive ZIP like the BoE one: period workbooks, the current one usable."""
+
+    good = zipfile.ZipFile(io.BytesIO(_build_fixture_zip())).read(
+        "OIS daily data current month.xlsx"
+    )
+    zbuf = io.BytesIO()
+    with zipfile.ZipFile(zbuf, "w") as zf:
+        for name, data in extra.items():
+            zf.writestr(name, data)
+        zf.writestr("OIS daily data_2025 to present.xlsx", good)
+    return zbuf.getvalue()
+
+
+def test_an_older_workbook_without_the_spot_sheet_does_not_fail_the_source() -> None:
+    # 2009-2015 layout (no "4. spot curve"): out of the window, not even read;
+    # an in-window workbook without the sheet is skipped with an error entry.
+    payload = _archive_zip(
+        {
+            "OIS daily data_2009 to 2015.xlsx": _sheet_book(("info", "2. spot curve")),
+            "OIS daily data_2026 to 2026.xlsx": _sheet_book(("info", "2. spot curve")),
+        }
+    )
+    adapter = _StubbedAdapter(payload)
+    records = adapter.fetch_series(
+        [_spec(1.0, "1Y")], as_of=date(2026, 7, 14), start_date=date(2026, 6, 24)
+    )
+    assert {r.as_of.date() for r in records} == {date(2026, 7, 13), date(2026, 7, 14)}
+    # (The stub serves the same ZIP for the archive and the latest URL.)
+    assert {e["workbook"] for e in adapter.errors} == {"OIS daily data_2026 to 2026.xlsx"}
+    assert "4. spot curve" in adapter.errors[0]["error"]
+
+
+def test_the_source_still_fails_when_no_workbook_can_be_read() -> None:
+    zbuf = io.BytesIO()
+    with zipfile.ZipFile(zbuf, "w") as zf:
+        zf.writestr("OIS daily data current month.xlsx", _sheet_book(("info",)))
+    adapter = _StubbedAdapter(zbuf.getvalue())
+    with pytest.raises(RuntimeError, match="every boe_ois workbook"):
+        adapter.fetch_series([_spec(1.0, "1Y")], as_of=date(2026, 7, 14))

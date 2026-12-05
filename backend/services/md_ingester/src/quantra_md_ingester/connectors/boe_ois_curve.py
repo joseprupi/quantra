@@ -57,6 +57,7 @@ from urllib.request import Request, urlopen
 from openpyxl import load_workbook
 
 from quantra_common.logging import get_logger
+from quantra_md_ingester.connectors._boe_zip import read_workbooks
 from quantra_md_ingester.connectors._http import user_agent
 from quantra_md_ingester.models import QuoteRecord
 
@@ -131,12 +132,14 @@ class BoeOisCurveAdapter:
                 msg = "No OIS curve workbook found in BoE ZIP payload"
                 raise RuntimeError(msg)
 
-            out: list[QuoteRecord] = []
-            for workbook_name in candidate_files:
-                out.extend(
-                    self._parse_workbook(zf.read(workbook_name), workbook_name, specs, start, as_of)
-                )
-        return out
+            return read_workbooks(
+                zf,
+                candidate_files,
+                start=start,
+                parse=lambda data, name: self._parse_workbook(data, name, specs, start, as_of),
+                errors=self.errors,
+                source="boe_ois",
+            )
 
     def _download_zip(self, url: str) -> bytes:
         request = Request(  # noqa: S310 - constant HTTPS host

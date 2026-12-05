@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
+import type { Curve, CurveSet } from '../../../lib/types';
 import {
+  curvesForwardingIndex,
+  missingForwardingCurveNote,
+  pickCurveSetForIndex,
   backfillSurfaceAxesFromLegacy,
   bpToStrike,
   buildCubeGeometry,
@@ -516,5 +520,38 @@ describe('unsupportedSurfaceReason', () => {
     expect(unsupportedSurfaceReason({ id: 'e', payload_type: 'BlackVolSpec', base: { shape: 'SurfaceFromPrices' } } as VolSurfaceSpec)).toMatch(/SurfaceFromPrices/);
     expect(unsupportedSurfaceReason({ id: 'c', payload_type: 'BlackVolSpec', base: { shape: 'Constant' } } as VolSurfaceSpec)).toBeNull();
     expect(unsupportedSurfaceReason({ id: 's', payload_type: 'SwaptionVolSpec', base: { shape: 'SmileCube3D' } } as VolSurfaceSpec)).toBeNull();
+  });
+});
+
+describe('curve set for the swaption float index', () => {
+  const swapPoint = (index: string) => ({ point_type: 'SwapHelper', point: { rate: 0.02, float_index: { id: index } } });
+  const curve = (id: string, role: string, points: unknown[]) => ({ id, name: id, role, points }) as unknown as Curve;
+  const set = (id: string, name: string, currency: string, curves: Curve[]) =>
+    ({ id, name, currency, as_of_date: '2026-11-13', curve_refs: [], quote_ids: [], createdAt: '', updatedAt: '', curves }) as unknown as CurveSet;
+  const resolve = (cs: CurveSet) => cs.curves ?? [];
+  const usd = set('usd', 'USD set', 'USD', [curve('sofr', 'discount', [{ point_type: 'OISHelper', point: { overnight_index: { id: 'SOFR' } } }])]);
+  const eurDiscountOnly = set('eur-d', 'EUR discount only', 'EUR', [curve('estr', 'discount', [{ point_type: 'OISHelper', point: { overnight_index: { id: 'ESTR' } } }])]);
+  const eur = set('eur', 'EUR set', 'EUR', [curve('estr', 'discount', []), curve('e6m', 'forward', [swapPoint('EURIBOR_6M')])]);
+
+  it('finds the curves built on an index', () => {
+    expect(curvesForwardingIndex(resolve(eur), 'EURIBOR_6M').map(c => c.id)).toEqual(['e6m']);
+    expect(curvesForwardingIndex(resolve(usd), 'EURIBOR_6M')).toEqual([]);
+  });
+
+  it('picks the set that forwards the float index, not the first set', () => {
+    expect(pickCurveSetForIndex([usd, eurDiscountOnly, eur], 'EURIBOR_6M', 'EUR', resolve)?.id).toBe('eur');
+    // No set forwards it: one in the swap index currency, then the first.
+    expect(pickCurveSetForIndex([usd, eurDiscountOnly], 'EURIBOR_6M', 'EUR', resolve)?.id).toBe('eur-d');
+    expect(pickCurveSetForIndex([usd], 'EURIBOR_6M', 'EUR', resolve)?.id).toBe('usd');
+    expect(pickCurveSetForIndex([], 'EURIBOR_6M', 'EUR', resolve)).toBeUndefined();
+  });
+
+  it('says which curve is missing and where it is', () => {
+    expect(missingForwardingCurveNote(eur, resolve(eur), 'EURIBOR_6M', 'EUR_SWAP_6M', [usd, eur], resolve)).toBeNull();
+    const note = missingForwardingCurveNote(usd, resolve(usd), 'EURIBOR_6M', 'EUR_SWAP_6M', [usd, eur], resolve);
+    expect(note).toContain('“USD set” has no curve that forwards EURIBOR_6M (the floating leg of EUR_SWAP_6M)');
+    expect(note).toContain('Choose “EUR set”');
+    const alone = missingForwardingCurveNote(usd, resolve(usd), 'EURIBOR_6M', 'EUR_SWAP_6M', [usd], resolve);
+    expect(alone).toContain('Add a curve built on EURIBOR_6M to this set');
   });
 });

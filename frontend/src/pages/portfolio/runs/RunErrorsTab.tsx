@@ -7,7 +7,7 @@ import { Card } from '../../../components/ui/Field';
 import Button from '../../../components/ui/Button';
 import { unpricedCount, type ErrorBucket, type RunSummary } from '../../../lib/api/runs';
 import { ResultStatusChip } from './resultUi';
-import { plainReason } from '../../../lib/portfolio/plainReasons';
+import { plainReason, type ErrorCause } from '../../../lib/portfolio/plainReasons';
 import { useShowTechnicalDetails } from '../../../lib/portfolio/technicalDetails';
 
 const TH = 'px-3 py-2 text-xs font-semibold uppercase tracking-wide text-fg-muted';
@@ -18,6 +18,61 @@ const STATUS_ORDER: Record<string, number> = { failed: 0, timed_out: 1, refused:
 export function sortErrorBuckets(errors: ErrorBucket[]): ErrorBucket[] {
   const rank = (s: string) => STATUS_ORDER[s] ?? 3;
   return [...errors].sort((a, b) => (a.status === b.status ? b.count - a.count || a.code.localeCompare(b.code) : rank(a.status) - rank(b.status)));
+}
+
+type CauseCount = NonNullable<ErrorCause> & { count?: number };
+
+/**
+ * The reason of a group of trades not valued, in plain words: one sentence per
+ * distinct cause the backend reports (which object, which date, the engine's
+ * text) with how many trades each, most frequent first. The code and the
+ * backend's message only with "Show technical details".
+ */
+export function BucketReason({ bucket, technical }: { bucket: ErrorBucket; technical: boolean }) {
+  const b = bucket as ErrorBucket & { cause?: ErrorCause; causes?: CauseCount[] | null; causes_more?: number | null; sample_details?: Array<Record<string, unknown>> | null };
+  const timedOut = b.status === 'timed_out';
+  const causes = (b.causes ?? []).filter(c => c && c.type);
+  const sentences = timedOut
+    ? []
+    : causes.map(c => ({ text: plainReason(b.code, null, null, c).text, count: c.count ?? 0 }));
+  // Distinct sentences only (two causes can read the same).
+  const merged: Array<{ text: string; count: number }> = [];
+  for (const x of sentences) {
+    const seen = merged.find(m => m.text === x.text);
+    if (seen) seen.count += x.count;
+    else merged.push({ ...x });
+  }
+  const main = timedOut ? plainReason('timed_out').text : plainReason(b.code, b.sample_details, null, b.cause).text;
+  const more = b.causes_more ?? 0;
+  return (
+    <>
+      {merged.length > 1 ? (
+        <ul className="space-y-1" data-testid="error-causes">
+          {merged.map(m => (
+            <li key={m.text} data-testid="error-cause">
+              {m.text}
+              <span className="ml-1 whitespace-nowrap text-xs text-fg-muted">
+                ({m.count.toLocaleString('en-US')} trade{m.count === 1 ? '' : 's'})
+              </span>
+            </li>
+          ))}
+          {more > 0 ? (
+            <li className="text-xs text-fg-muted" data-testid="error-causes-more">
+              {more.toLocaleString('en-US')} more trade{more === 1 ? '' : 's'} for other reasons of this kind: show the trades to see each one.
+            </li>
+          ) : null}
+        </ul>
+      ) : (
+        <span>{merged[0]?.text ?? main}</span>
+      )}
+      {technical ? (
+        <span className="mt-0.5 block font-mono text-[11px] text-fg-muted" data-testid="error-code">
+          {b.code}
+          {b.sample_message ? ` · ${b.sample_message}` : ''}
+        </span>
+      ) : null}
+    </>
+  );
 }
 
 export default function RunErrorsTab({
@@ -80,13 +135,7 @@ export default function RunErrorsTab({
                     <ResultStatusChip status={e.status} />
                   </td>
                   <td className="max-w-xl px-3 py-2 text-sm text-fg" data-testid="error-reason">
-                    {e.status === 'timed_out' ? plainReason('timed_out').text : plainReason(e.code).text}
-                    {technical ? (
-                      <span className="mt-0.5 block font-mono text-[11px] text-fg-muted" data-testid="error-code">
-                        {e.code}
-                        {e.sample_message ? ` · ${e.sample_message}` : ''}
-                      </span>
-                    ) : null}
+                    <BucketReason bucket={e} technical={technical} />
                   </td>
                   <td className="px-3 py-2 text-right tabular-nums text-fg">{e.count.toLocaleString('en-US')}</td>
                   <td className="px-3 py-2 text-right">

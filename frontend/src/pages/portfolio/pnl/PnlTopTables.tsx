@@ -7,7 +7,7 @@ import { driverLabel, formatPnl, type PnlFactor, type PnlMover, type PnlReport }
 import { productLabel, tradeHref } from '../../../lib/portfolio/products';
 import { runResultHref } from './PnlLinesTab';
 import { LineCategoryChip, LineStatusChip } from './pnlUi';
-import { plainReason } from '../../../lib/portfolio/plainReasons';
+import { plainReason, type ErrorCause } from '../../../lib/portfolio/plainReasons';
 import { useShowTechnicalDetails } from '../../../lib/portfolio/technicalDetails';
 
 const TH = 'px-3 py-2 text-xs font-semibold uppercase tracking-wide text-fg-muted';
@@ -139,7 +139,7 @@ export function TopRefusedTable({ report, onShowAll }: { report: PnlReport; onSh
                     <td className="whitespace-nowrap px-3 py-2 text-right text-fg-secondary">{num(m.npv_b, false)}</td>
                     <td className="max-w-xl px-3 py-2 text-xs">
                       <span className="block text-fg" data-testid="pnl-refused-reason">
-                        {m.error?.code ? plainReason(m.error.code, (m.error as { details?: Array<Record<string, unknown>> | null }).details).text : '—'}
+                        {m.error?.code ? plainReason(m.error.code, (m.error as { details?: Array<Record<string, unknown>> | null }).details, null, (m.error as { cause?: ErrorCause }).cause).text : '—'}
                       </span>
                       {technical && m.error?.code ? <span className="block font-mono text-fg-muted">{m.error.code}</span> : null}
                     </td>

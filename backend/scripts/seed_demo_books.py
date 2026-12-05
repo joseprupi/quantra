@@ -35,7 +35,9 @@ lattice model (explicit synthetic parameters) and, after the trades, the market
 snapshot ``Example · Books EOD <as_of>`` (every market object pinned), so the
 book prices the same way after the examples roll to a later date. Inflation
 swaps start one week after ``as_of`` (no CPI history is seeded) and commodity
-swaps copy the commodity examples (they price at 2026-11-13, their own date).
+swaps copy the rolling commodity example swaps (``quantra_common.commodity_examples``:
+a synthetic contract that roll-curve-dates rebuilds at the examples' date, the
+swaps' monthly periods start the month after it).
 
 Products the portal edits are written the way its save flow writes them: a
 trade record (``request.__wrapper__``, the form the editor opens, ``appId``)
@@ -76,6 +78,7 @@ import httpx
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 
+from quantra_common import commodity_examples
 from quantra_orchestrator.data.repository import CrudRepository
 from quantra_orchestrator.data.specs import POSITIONS_SPEC
 from quantra_orchestrator.portfolio.kinds import PRODUCT_KINDS
@@ -85,7 +88,6 @@ SEED: Final[int] = 20261120
 CHUNK: Final[int] = 1000
 REASON: Final[str] = "seeded example book"
 SYNTHETIC: Final[str] = "Synthetic demo data (not market quotes)."
-COMMODITY_AS_OF: Final[date] = date(2026, 11, 13)
 
 COUNTERPARTIES: Final[tuple[str, ...]] = (
     "Altamira Capital",
@@ -645,7 +647,11 @@ async def load_market(api: Api) -> Market:
         index_market=index_market,
     )
     commodity = await api.by_name("/v1/commodity-swaps")
-    market.commodity_swaps = [v for k, v in sorted(commodity.items()) if k.startswith(EX)]
+    # The rolling commodity swaps (quantra_common.commodity_examples): they price
+    # at the examples' date and roll with them. The engine's dated commodity
+    # examples price at 2026-11-13 only and stay out of the books.
+    rolling = {name for name, *_ in commodity_examples.SWAP_RECIPES}
+    market.commodity_swaps = [v for k, v in sorted(commodity.items()) if k in rolling]
     return market
 
 
@@ -1270,7 +1276,7 @@ class TradeFactory:
 
     def commodity(self, book: str) -> Draft:
         template = self.rng.choice(self.m.commodity_swaps)
-        info = self._info("COM", add_weekdays(COMMODITY_AS_OF, -self.rng.randint(1, 120)))
+        info = self._info("COM", add_weekdays(self.m.as_of, -self.rng.randint(1, 120)))
         scale = self.rng.choice([0.2, 0.5, 1.0, 2.0, 4.0, 10.0])
         legs = {}
         for key in ("leg1", "leg2"):
@@ -1364,7 +1370,14 @@ async def write_drafts(
                 else:
                     values = [d.values for d in items]
                 ids = await repo.bulk_insert_in(
-                    conn, owner_uid=owner_uid, values_list=values, change_reason=REASON
+                    conn,
+                    owner_uid=owner_uid,
+                    values_list=values,
+                    # Commodity swaps roll with their market (roll-curve-dates
+                    # registers them by this reason).
+                    change_reason=(
+                        commodity_examples.ROLLING_REASON if kind == "commodity_swaps" else REASON
+                    ),
                 )
                 written[kind] += len(ids)
                 pos_values.extend(
@@ -1458,11 +1471,8 @@ async def verify(
     async def one(kind: str, trade_id: str) -> tuple[int, str]:
         route, key = PRICE_ROUTES[kind]
         body: dict[str, Any] = {key: trade_id}
-        if kind == "commodity_swaps":
-            body["as_of"] = COMMODITY_AS_OF.isoformat()
-        else:
-            body["as_of"] = as_of.isoformat()
-            body["market_snapshot_id"] = snapshot_id
+        body["as_of"] = as_of.isoformat()
+        body["market_snapshot_id"] = snapshot_id
         async with sem:
             resp = await api.client.post(route, json=body, timeout=300.0)
         return resp.status_code, resp.text[:300]
@@ -1489,9 +1499,45 @@ async def verify(
 
 
 def _plan(size: str) -> list[tuple[str, str, int]]:
+    # The small plan first in both sizes: its trades get the same references
+    # (``IRS-2024-000001``...) whichever size runs, so ``large`` after ``small``
+    # skips the multi-asset desk the earlier run wrote and numbers its own
+    # trades after them (no name taken twice).
     if size == "small":
         return list(PLAN_SMALL)
-    return [*PLAN_LARGE, *PLAN_SMALL]
+    return [*PLAN_SMALL, *PLAN_LARGE]
+
+
+def _row_names(draft: Draft) -> list[str]:
+    """The names the draft's rows take (a portal save: record and priced row)."""
+
+    if draft.kind in GRAPH_KEYS:
+        ref = str(draft.values["trade_info"]["trade_ref"])
+        return [ref, f"{ref} · priced"]
+    return [str(draft.values["name"])]
+
+
+async def drop_taken(
+    engine: AsyncEngine, owner_uid: str, drafts: list[Draft]
+) -> tuple[list[Draft], int]:
+    """Leave out drafts whose row names exist already (another seed run wrote them)."""
+
+    by_table: dict[str, set[str]] = {}
+    for d in drafts:
+        by_table.setdefault(PRODUCT_KINDS[d.kind][0].table, set()).update(_row_names(d))
+    taken: set[str] = set()
+    async with engine.connect() as conn:
+        for table, names in by_table.items():
+            rows = await conn.execute(
+                text(
+                    f"SELECT name FROM app.{table} WHERE owner_uid = :owner "  # noqa: S608
+                    "AND deleted_at IS NULL AND name = ANY(CAST(:names AS text[]))"
+                ),
+                {"owner": owner_uid, "names": sorted(names)},
+            )
+            taken.update(str(r[0]) for r in rows)
+    kept = [d for d in drafts if not taken.intersection(_row_names(d))]
+    return kept, len(drafts) - len(kept)
 
 
 async def run(args: argparse.Namespace) -> int:
@@ -1523,6 +1569,12 @@ async def run(args: argparse.Namespace) -> int:
             skipped = [BOOKS[k][1] for k in book_keys if k not in created]
             if skipped:
                 print(f"seed_demo_books: books already seeded, skipped: {', '.join(skipped)}")
+            drafts, clashes = await drop_taken(engine, owner_uid, drafts)
+            if clashes:
+                print(
+                    f"seed_demo_books: {clashes} trade(s) left out: a trade with the same "
+                    "name exists already (seeded by an earlier run)"
+                )
             print(f"seed_demo_books: as_of {market.as_of}, writing {len(drafts)} trades")
             write_started = time.monotonic()
             written = await write_drafts(engine, owner_uid, book_ids, drafts) if drafts else {}

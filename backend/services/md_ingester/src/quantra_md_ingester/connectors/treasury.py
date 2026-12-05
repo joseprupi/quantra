@@ -1,8 +1,15 @@
-"""US Treasury TextView + archive CSV connector.
+"""US Treasury yearly CSV + archive CSV connector.
 
-Pulls daily yield / real-yield / bill-rate pages from the public
-Treasury TextView UI for years >= 2024 and from the published archive
-CSVs for earlier history.
+Pulls daily yield / real-yield / bill rates for years >= 2024 from the
+Treasury's yearly CSV download (the same data the TextView page shows) and
+from the published archive CSVs for earlier history.
+
+The TextView HTML page used to carry the rows in its ``<tbody>``; since late
+2026 the page ships an empty ``<tbody data-dfu-textview-table-body>`` and
+fills it in the browser from ``/api/rates``, so the HTML holds no data. The
+yearly CSV (``daily-treasury-rates.csv/<year>/all?type=<page_type>``) has
+the same columns as the archive CSVs. The HTML parser is kept as a fallback
+when the CSV download fails (it accepts attributes on ``<tbody>`` / ``<tr>``).
 """
 
 from __future__ import annotations
@@ -26,6 +33,10 @@ logger = get_logger(__name__)
 TREASURY_TEXTVIEW_URL: Final[str] = (
     "https://home.treasury.gov/resource-center/data-chart-center/interest-rates/TextView"
 )
+TREASURY_YEAR_CSV_URL: Final[str] = (
+    "https://home.treasury.gov/resource-center/data-chart-center/interest-rates/"
+    "daily-treasury-rates.csv/{year}/all"
+)
 TREASURY_ARCHIVE_BASE_URL: Final[str] = (
     "https://home.treasury.gov/resource-center/data-chart-center/interest-rates/"
     "daily-treasury-rate-archives"
@@ -39,8 +50,12 @@ TREASURY_ARCHIVE_CSV: Final[dict[str, str]] = {
 
 _ARCHIVE_END_DATE: Final[date] = date(2023, 12, 31)
 
-_TBODY_RE: Final[re.Pattern[str]] = re.compile(r"<tbody>(.*?)</tbody>", re.IGNORECASE | re.DOTALL)
-_ROW_RE: Final[re.Pattern[str]] = re.compile(r"<tr>(.*?)</tr>", re.IGNORECASE | re.DOTALL)
+_TBODY_RE: Final[re.Pattern[str]] = re.compile(
+    r"<tbody(?:\s[^>]*)?>(.*?)</tbody>", re.IGNORECASE | re.DOTALL
+)
+_ROW_RE: Final[re.Pattern[str]] = re.compile(
+    r"<tr(?:\s[^>]*)?>(.*?)</tr>", re.IGNORECASE | re.DOTALL
+)
 _CELL_RE: Final[re.Pattern[str]] = re.compile(
     r'<td[^>]*class="([^"]*)"[^>]*>(.*?)</td>', re.IGNORECASE | re.DOTALL
 )
@@ -112,18 +127,15 @@ class TreasuryAdapter:
             if textview_start_year <= as_of.year:
                 for year in range(textview_start_year, as_of.year + 1):
                     try:
-                        textview_rows = self._fetch_textview_rows(
-                            page_type=page_type,
-                            field_tdr_date_value=str(year),
-                        )
+                        rows, mode = self._fetch_year_rows(page_type, year)
                         self._append_rows(
                             out=out,
                             seen_keys=seen_keys,
                             page_specs=page_specs,
-                            rows=textview_rows,
+                            rows=rows,
                             start_date=start,
                             end_date=as_of,
-                            value_mode="textview",
+                            value_mode=mode,
                         )
                     except (RuntimeError, OSError) as exc:
                         logger.warning(
@@ -199,6 +211,26 @@ class TreasuryAdapter:
                 return None
             return values.get(_normalize_key(archive_column))
         return values.get(spec.value_class_token)
+
+    def _fetch_year_rows(
+        self, page_type: str, year: int
+    ) -> tuple[list[tuple[date, dict[str, str]]], str]:
+        """One year's rows: the yearly CSV, else the TextView HTML (``(rows, value_mode)``)."""
+
+        query = urlencode(
+            {"type": page_type, "field_tdr_date_value": str(year), "page": "", "_format": "csv"}
+        )
+        url = f"{TREASURY_YEAR_CSV_URL.format(year=year)}?{query}"
+        try:
+            return self._fetch_archive_csv_rows(url), "archive"
+        except (RuntimeError, OSError) as exc:
+            logger.warning(
+                "treasury.year_csv_failed", page_type=page_type, year=year, error=str(exc)
+            )
+        return (
+            self._fetch_textview_rows(page_type=page_type, field_tdr_date_value=str(year)),
+            "textview",
+        )
 
     def _fetch_textview_rows(
         self,

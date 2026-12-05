@@ -63,6 +63,9 @@ export default function EntityEditorShell<T>({
   const { adapter, draft, saved } = editor;
   const controller: EditorFrameController = {
     status: editor.status === 'ready' && !draft ? 'error' : editor.status,
+    deleted: editor.deleted
+      ? { name: editor.deleted.name, deletedAt: editor.deleted.deletedAt, restore: editor.restoreDeleted }
+      : null,
     thing: adapter.thing,
     listPath: adapter.listPath,
     isNew: editor.isNew,

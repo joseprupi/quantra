@@ -23,6 +23,7 @@ import {
   listRunResults,
   listRuns,
   npvByCurrencyLines,
+  overallProgress,
   progressFraction,
   RESULT_STATUSES,
   resultStatusLabel,
@@ -86,6 +87,12 @@ describe('runs client', () => {
     expect(isActive('done')).toBe(false);
     expect(progressFraction({ total: 0, done: 0, priced: 0, refused: 0, failed: 0, timed_out: 0 })).toBe(0);
     expect(progressFraction(run().progress)).toBe(0.25);
+    // A sensitivity run: the base is done but 40 scenarios are still being valued.
+    const sens = { total: 1000, done: 1000, priced: 950, refused: 50, failed: 0, timed_out: 0, scenarios: 40, scenario_total: 40000, scenario_done: 10000, overall_total: 41000, overall_done: 11000 };
+    expect(progressFraction(sens)).toBeCloseTo(11000 / 41000);
+    expect(overallProgress(sens)).toEqual({ done: 11000, total: 41000, scenarios: 40 });
+    // An older backend without the overall counts: the base counts.
+    expect(overallProgress({ total: 10, done: 5 })).toEqual({ done: 5, total: 10, scenarios: 0 });
     const now = Date.parse('2026-11-20T10:00:05Z');
     expect(wallMs(run(), now)).toBe(5000);
     expect(tradesPerSecond(run(), now)).toBe(50);

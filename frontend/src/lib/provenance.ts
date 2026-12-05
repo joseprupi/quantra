@@ -32,7 +32,7 @@ const PROVIDER_LABELS: Record<string, string> = {
   ecb: 'ECB',
   manual: 'Imported',
   csv: 'Imported',
-  synthetic: 'Synthetic (legacy)',
+  synthetic: 'Synthetic',
 };
 
 function capitalize(s: string): string {
@@ -42,8 +42,9 @@ function capitalize(s: string): string {
 /**
  * A friendly provider label for a quote `source` tag. Official feeds resolve to
  * the publishing institution (Bank of England / US Treasury / FRED / ECB);
- * user-supplied values (`manual`/`csv`) read "Imported"; legacy demo rows
- * (`synthetic`) read "Synthetic (legacy)" so they can never pass for an
+ * user-supplied values (`manual`/`csv`) read "Imported"; synthetic rows
+ * (`synthetic`: the generated Euribor fixings a new install seeds, or demo
+ * rows of older installs) read "Synthetic" so they can never pass for an
  * official feed; anything unrecognised is shown as its capitalized raw tag
  * rather than dropped.
  */

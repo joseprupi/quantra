@@ -1,6 +1,6 @@
 // A valuation run's status chip and progress bar (list rows and the run
 // detail header use the same ones).
-import { progressFraction, type RunProgress, type RunStatus } from '../../lib/api/runs';
+import { overallProgress, progressFraction, type RunProgress, type RunStatus } from '../../lib/api/runs';
 
 const STATUS_CLASS: Record<RunStatus, string> = {
   queued: 'border-line-strong bg-surface-sunken text-fg-secondary',
@@ -47,28 +47,50 @@ export function RunProgressBar({
   unit?: string;
 }) {
   const total = progress.total || 0;
+  const overall = overallProgress(progress);
+  // A sensitivity run values every position once, then once per scenario: the
+  // bar follows all of it, not just the base valuation.
+  const withScenarios = overall.scenarios > 0 && overall.total > total;
   const pct = (n: number) => (total ? `${(Math.max(0, n) / total) * 100}%` : '0%');
   const frac = progressFraction(progress);
-  const label = total ? `${progress.done.toLocaleString('en-US')} of ${total.toLocaleString('en-US')} ${unit}` : status === 'queued' ? 'Waiting to start' : 'Starting';
+  const n = (v: number) => v.toLocaleString('en-US');
+  const label = !overall.total
+    ? status === 'queued'
+      ? 'Waiting to start'
+      : 'Starting'
+    : withScenarios
+      ? `${n(overall.done)} of ${n(overall.total)} valuations (${n(total)} ${unit} × ${n(overall.scenarios + 1)}: base and ${n(overall.scenarios)} scenario${overall.scenarios === 1 ? '' : 's'})`
+      : `${n(progress.done)} of ${n(total)} ${unit}`;
   return (
-    <div className={compact ? 'min-w-[9rem]' : 'w-full'} data-testid="run-progress" data-done={progress.done} data-total={total}>
+    <div
+      className={compact ? 'min-w-[9rem]' : 'w-full'}
+      data-testid="run-progress"
+      data-done={overall.done}
+      data-total={overall.total}
+    >
       <div
         className={`flex overflow-hidden rounded-full bg-surface-sunken ${compact ? 'h-1.5' : 'h-2.5'}`}
         role="progressbar"
         aria-label="Run progress"
         aria-valuemin={0}
-        aria-valuemax={total || 1}
-        aria-valuenow={progress.done}
+        aria-valuemax={overall.total || 1}
+        aria-valuenow={overall.done}
         aria-valuetext={label}
       >
-        <span className="h-full bg-ok" style={{ width: pct(progress.priced) }} />
-        <span className="h-full bg-warn" style={{ width: pct(progress.refused) }} />
-        <span className="h-full bg-error" style={{ width: pct(progress.failed) }} />
-        <span className="h-full bg-warn/60" style={{ width: pct(progress.timed_out ?? 0) }} data-testid="run-progress-timed-out" />
+        {withScenarios ? (
+          <span className="h-full bg-ok" style={{ width: `${frac * 100}%` }} />
+        ) : (
+          <>
+            <span className="h-full bg-ok" style={{ width: pct(progress.priced) }} />
+            <span className="h-full bg-warn" style={{ width: pct(progress.refused) }} />
+            <span className="h-full bg-error" style={{ width: pct(progress.failed) }} />
+            <span className="h-full bg-warn/60" style={{ width: pct(progress.timed_out ?? 0) }} data-testid="run-progress-timed-out" />
+          </>
+        )}
       </div>
       <p className={`mt-1 tabular-nums text-fg-muted ${compact ? 'text-[11px]' : 'text-xs'}`}>
         {label}
-        {total ? ` · ${Math.floor(frac * 100)}%` : ''}
+        {overall.total ? ` · ${Math.floor(frac * 100)}%` : ''}
       </p>
     </div>
   );

@@ -36,7 +36,7 @@ describe('SourceChip — provider attribution', () => {
 
   it('renders legacy synthetic rows distinctly, without the official-feed styling', () => {
     render(<SourceChip source="synthetic" />);
-    const chip = screen.getByText('Synthetic (legacy)');
+    const chip = screen.getByText('Synthetic');
     expect(chip).toBeInTheDocument();
     expect(chip.getAttribute('title')).toContain('not real market prices');
     expect(chip.getAttribute('title')).not.toContain('Real public market data');

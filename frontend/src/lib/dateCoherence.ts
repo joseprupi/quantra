@@ -83,6 +83,12 @@ export interface PricingDateCheck {
   stale: Array<DatedEntity & { date: string }>;
   /** Entities that price only at their own date, dated BEFORE the As-Of (held like `after`). */
   mismatch?: Array<DatedEntity & { date: string }>;
+  /**
+   * Entities the API anchors at the As-Of (tenor-based curves, curve sets)
+   * but dated AFTER it: pricing is allowed, the user is warned first
+   * (the curve is rebuilt at the As-Of, not at its own date).
+   */
+  anchoredAfter?: Array<DatedEntity & { date: string }>;
   /** The As-Of that clears every `after` entry (the latest of their dates), or null. */
   suggestedAsOf: string | null;
 }
@@ -106,6 +112,7 @@ export function checkPricingDates(asOf: string | undefined, entities: Array<Date
   const after: PricingDateCheck['after'] = [];
   const stale: PricingDateCheck['stale'] = [];
   const mismatch: Array<DatedEntity & { date: string }> = [];
+  const anchoredAfter: Array<DatedEntity & { date: string }> = [];
   for (const e of entities) {
     if (!e || !e.date || !ISO.test(e.date)) continue;
     const key = `${e.kind}\u0000${e.name}`;
@@ -113,6 +120,7 @@ export function checkPricingDates(asOf: string | undefined, entities: Array<Date
     seen.add(key);
     const dated = { ...e, date: e.date };
     if (e.date > asOf && !e.anchorsAtAsOf) after.push(dated);
+    else if (e.date > asOf) anchoredAfter.push(dated);
     else if (e.exactDate && e.date < asOf) mismatch.push(dated);
     else if (e.inlineRates && e.date < yearBefore) stale.push(dated);
   }
@@ -125,7 +133,10 @@ export function checkPricingDates(asOf: string | undefined, entities: Array<Date
     : after.length
       ? after.map((e) => e.date).sort().reverse()[0]
       : null;
-  return mismatch.length ? { after, stale, suggestedAsOf, mismatch } : { after, stale, suggestedAsOf };
+  const out: PricingDateCheck = { after, stale, suggestedAsOf };
+  if (mismatch.length) out.mismatch = mismatch;
+  if (anchoredAfter.length) out.anchoredAfter = anchoredAfter;
+  return out;
 }
 
 function pointHasInlineValue(p: AnyCurvePoint | { point?: Record<string, unknown> } | undefined): boolean {

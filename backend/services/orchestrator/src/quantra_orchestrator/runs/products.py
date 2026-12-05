@@ -389,7 +389,6 @@ async def _price_equity(
 async def _prepare_inflation(
     priced_id: str, *, as_of: date, owner: str, ro: AsyncEngine, md: MdClient, include_flows: bool
 ) -> PreparedMarket:
-    del include_flows
     s = await assemble_inflation(
         request=InflationSwapPriceRequest(swap_id=UUID(priced_id), as_of=as_of),
         owner_uid=owner,
@@ -415,8 +414,9 @@ async def _prepare_inflation(
             inflation_curve=s.inflation_curve,
             inflation_index=s.inflation_index,
         ),
-        # The route's one shared input: the ZCIIS / YYIIS RPC discriminator.
-        {"swap_kind": s.swap_kind},
+        # The route's shared inputs: the ZCIIS / YYIIS RPC discriminator and
+        # the run's include_flows (the engine flag; the legs' flows come back).
+        {"swap_kind": s.swap_kind, "include_flows": include_flows},
     )
 
 
@@ -548,8 +548,9 @@ def _equity_request(pid: str, as_of: date, snap: str, flows: bool) -> BaseModel:
 
 
 def _inflation_request(pid: str, as_of: date, snap: str, flows: bool) -> BaseModel:
-    del flows
-    return InflationSwapPriceRequest(swap_id=UUID(pid), as_of=as_of, market_snapshot_id=UUID(snap))
+    return InflationSwapPriceRequest(
+        swap_id=UUID(pid), as_of=as_of, market_snapshot_id=UUID(snap), include_flows=flows
+    )
 
 
 def _fx_request(pid: str, as_of: date, snap: str, flows: bool) -> BaseModel:

@@ -45,7 +45,8 @@ const FIXED_POINTS_PER_VIEW = 400;
 // the source of its LATEST point (the one value resolveCatalogValuesAt returns
 // per series in a single batch call — the same Source column the Quote Book
 // shows). `providerLabel` maps the raw tag to the friendly provider name.
-const UNKNOWN_PROVIDER = 'Unknown';
+// A series with no value yet has no source to name.
+const UNKNOWN_PROVIDER = 'No values yet';
 
 function classifyProvider(source: string | null | undefined): string {
   if (!source) return UNKNOWN_PROVIDER;

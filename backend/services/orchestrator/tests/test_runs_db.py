@@ -313,6 +313,11 @@ async def test_queue_value_results_summary_csv_and_rerun(stack: dict[str, Any]) 
         "refused": 2,
         "failed": 0,
         "timed_out": 0,
+        "scenarios": 0,
+        "scenario_total": 0,
+        "scenario_done": 0,
+        "overall_total": 10,
+        "overall_done": 10,
     }
     assert done["timing"]["finished_at"]
     assert done["timing"]["by_product"]["swaps_ir"]["trades"] == 10
@@ -357,12 +362,15 @@ async def test_queue_value_results_summary_csv_and_rerun(stack: dict[str, Any]) 
     assert summary["counts"] == {"priced": 8, "refused": 2, "failed": 0, "timed_out": 0}
     assert {b["name"] for b in summary["by_book"]} == {"Desk", "Sub"}
     assert summary["by_product"][0]["key"] == "swaps_ir"
-    assert summary["errors"][0] == {
+    group = summary["errors"][0]
+    assert {k: group[k] for k in ("status", "code", "count", "sample_message")} == {
         "status": "refused",
         "code": "engine_invalid_request",
         "count": 2,
         "sample_message": "the engine refused the batch",
     }
+    assert group["cause"]["type"] == "engine_refused"
+    assert sum(c["count"] for c in group["causes"]) + group["causes_more"] == 2
 
     exported = await ac.get(f"/v1/runs/{run['id']}/export.csv")
     assert exported.status_code == 200
@@ -688,6 +696,11 @@ async def test_busy_engine_is_back_pressure_and_a_timeout_its_own_status(
         "refused": 0,
         "failed": 0,
         "timed_out": 2,  # the slow trade's batch (2 trades), not split, not retried
+        "scenarios": 0,
+        "scenario_total": 0,
+        "scenario_done": 0,
+        "overall_total": 4,
+        "overall_done": 4,
     }
     assert done["timing"]["by_product"]["swaps_ir"]["backpressure"] == 3
     assert done["timing"]["by_product"]["swaps_ir"]["splits"] == 0

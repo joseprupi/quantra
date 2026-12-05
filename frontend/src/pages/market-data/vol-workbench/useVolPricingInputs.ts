@@ -1,9 +1,18 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { getSavedCurveSets, resolveCurveSetCurves } from '../../../lib/storage/curveSets';
 import { indexStore, storedToRateIndexDef, type StoredIndexSpec } from '../../../lib/storage/indices';
 import { marketSwapIndexConventions, type SwapIndexConventions } from '../../../lib/swapIndexConventions';
 import type { CurveSet, TimeUnit } from '../../../lib/types';
-import { indexCurrency, pickDefaultFloatIndex, rateFloatIndexOptions, swapIndexCurrency, swapIndexIdForIndex } from './helpers';
+import {
+  curvesForwardingIndex,
+  indexCurrency,
+  missingForwardingCurveNote,
+  pickCurveSetForIndex,
+  pickDefaultFloatIndex,
+  rateFloatIndexOptions,
+  swapIndexCurrency,
+  swapIndexIdForIndex,
+} from './helpers';
 import { periodToYears } from './format';
 
 /**
@@ -12,10 +21,24 @@ import { periodToYears } from './format';
  * swaption underlying (swap index + float index) and the swap index
  * conventions (market defaults of the float index, editable by the user).
  */
-export function useVolPricingInputs({ selectedSurfaceShape }: { selectedSurfaceShape: string | undefined }) {
+export function useVolPricingInputs({
+  selectedSurfaceShape,
+  swaption = true,
+}: {
+  selectedSurfaceShape: string | undefined;
+  /** Swaption surfaces: the curve set must forward the float index (default true). */
+  swaption?: boolean;
+}) {
   const [curveSets, setCurveSets] = useState<CurveSet[]>([]);
   const [allIndices, setAllIndices] = useState<StoredIndexSpec[]>([]);
-  const [selectedCurveSetId, setSelectedCurveSetId] = useState('');
+  const [selectedCurveSetId, setSelectedCurveSetIdState] = useState('');
+  // Until the user (or a saved surface's provenance) picks a curve set, the
+  // workbench picks one that forwards the float index.
+  const curveSetChosen = useRef(false);
+  const setSelectedCurveSetId = useCallback((id: string) => {
+    curveSetChosen.current = true;
+    setSelectedCurveSetIdState(id);
+  }, []);
   const [swapIndexId, setSwapIndexId] = useState('EUR_SWAP_6M');
   const [floatIndexId, setFloatIndexId] = useState('EUR_6M');
   const [discountingCurveId, setDiscountingCurveId] = useState('');
@@ -28,13 +51,17 @@ export function useVolPricingInputs({ selectedSurfaceShape }: { selectedSurfaceS
 
   useEffect(() => {
     if (curveSets.length === 0) {
-      if (selectedCurveSetId) setSelectedCurveSetId('');
+      if (selectedCurveSetId) setSelectedCurveSetIdState('');
       return;
     }
-    if (!selectedCurveSetId || !curveSets.some(cs => cs.id === selectedCurveSetId)) {
-      setSelectedCurveSetId(curveSets[0].id);
-    }
-  }, [curveSets, selectedCurveSetId]);
+    const valid = !!selectedCurveSetId && curveSets.some(cs => cs.id === selectedCurveSetId);
+    if (valid && curveSetChosen.current) return;
+    if (!valid) curveSetChosen.current = false;
+    const pick = swaption
+      ? pickCurveSetForIndex(curveSets, floatIndexId, swapIndexCurrency(swapIndexId, allIndices), resolveCurveSetCurves)
+      : curveSets[0];
+    if (pick && pick.id !== selectedCurveSetId) setSelectedCurveSetIdState(pick.id);
+  }, [curveSets, selectedCurveSetId, swaption, floatIndexId, swapIndexId, allIndices]);
 
   const curveSet = useMemo(() => curveSets.find(cs => cs.id === selectedCurveSetId) || null, [curveSets, selectedCurveSetId]);
   const resolvedCurves = useMemo(() => (curveSet ? resolveCurveSetCurves(curveSet) : []), [curveSet]);
@@ -47,8 +74,12 @@ export function useVolPricingInputs({ selectedSurfaceShape }: { selectedSurfaceS
   const forwardCurveCandidates = useMemo(() => {
     if (!curveSet) return [];
     const forward = resolvedCurves.filter(c => c.role === 'forward').map(c => c.id);
-    return forward.length ? forward : availableCurveIds;
-  }, [curveSet, resolvedCurves, availableCurveIds]);
+    const base = forward.length ? forward : availableCurveIds;
+    if (!swaption) return base;
+    // The curve built on the float index comes first (the default pick).
+    const onIndex = curvesForwardingIndex(resolvedCurves, floatIndexId).map(c => c.id);
+    return [...onIndex, ...base.filter(id => !onIndex.includes(id))];
+  }, [curveSet, resolvedCurves, availableCurveIds, swaption, floatIndexId]);
   // Only RATE indices can serve as a swap's floating leg. Inflation indices
   // (e.g. EUHICP_YY) are NOT valid float legs — the engine returns
   // "Unknown index id" for them and yields an empty surface. Restrict the
@@ -94,6 +125,15 @@ export function useVolPricingInputs({ selectedSurfaceShape }: { selectedSurfaceS
     if (years.length === 0) return null;
     return Math.max(...years);
   }, [curveSet, resolvedCurves]);
+
+  /** Which curve is missing when the selected set does not forward the float index. */
+  const forwardingCurveNote = useMemo(
+    () =>
+      swaption
+        ? missingForwardingCurveNote(curveSet, resolvedCurves, floatIndexId, swapIndexId, curveSets, resolveCurveSetCurves)
+        : null,
+    [swaption, curveSet, resolvedCurves, floatIndexId, swapIndexId, curveSets],
+  );
 
   useEffect(() => {
     if (!curveSet) return;
@@ -153,6 +193,7 @@ export function useVolPricingInputs({ selectedSurfaceShape }: { selectedSurfaceS
     selectedCurveSetId,
     setSelectedCurveSetId,
     curveSet,
+    forwardingCurveNote,
     resolvedCurves,
     availableCurveIds,
     discountCurveCandidates,

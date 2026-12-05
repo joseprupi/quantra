@@ -1,6 +1,7 @@
 import { NEW_SURFACE_CONSTANT_VOL } from '../../../lib/volDefaults';
 import type { DisplayUnits } from './types';
 import type { MatrixCell } from '../../../lib/types/matrix2d';
+import { collectIndexRefIds, type Curve, type CurveSet } from '../../../lib/types';
 import type { SwaptionVolDiagnostics, VolSurfaceSampleResult } from '../../../lib/quantra-types';
 import type { VolSurfaceSpec } from '../../../lib/storage/volSurfaces';
 import type { StoredIndexSpec } from '../../../lib/storage/indices';
@@ -841,4 +842,56 @@ export function remapCubeStrikes(
     out.push(eRow);
   }
   return out;
+}
+
+/**
+ * Curves that forward `indexId`: their helpers are quoted on that index
+ * (a swap helper's float index, an OIS helper's overnight index).
+ */
+export function curvesForwardingIndex(curves: Curve[], indexId: string): Curve[] {
+  if (!indexId) return [];
+  return curves.filter(c => collectIndexRefIds(c.points || []).includes(indexId));
+}
+
+/**
+ * The curve set the swaption sampler starts on: the first set with a curve
+ * that forwards the float index, else the first set in the index's currency,
+ * else the first set. (Taking the first set blindly sampled a EUR swap index
+ * on a USD-only set.)
+ */
+export function pickCurveSetForIndex(
+  curveSets: CurveSet[],
+  floatIndexId: string,
+  currency: string | undefined,
+  resolveCurves: (cs: CurveSet) => Curve[],
+): CurveSet | undefined {
+  if (curveSets.length === 0) return undefined;
+  const forwarding = curveSets.find(cs => curvesForwardingIndex(resolveCurves(cs), floatIndexId).length > 0);
+  if (forwarding) return forwarding;
+  const ccy = (currency || '').toUpperCase();
+  const sameCcy = ccy ? curveSets.find(cs => (cs.currency || '').toUpperCase() === ccy) : undefined;
+  return sameCcy ?? curveSets[0];
+}
+
+/**
+ * Plain words when the selected curve set has no curve forwarding the float
+ * index (null when it has one): which curve is missing and which set has it.
+ */
+export function missingForwardingCurveNote(
+  curveSet: CurveSet | null,
+  curves: Curve[],
+  floatIndexId: string,
+  swapIndexId: string,
+  otherSets: CurveSet[],
+  resolveCurves: (cs: CurveSet) => Curve[],
+): string | null {
+  if (!curveSet || !floatIndexId) return null;
+  if (curvesForwardingIndex(curves, floatIndexId).length > 0) return null;
+  const setName = curveSet.name || curveSet.id;
+  const alternative = otherSets.find(cs => cs.id !== curveSet.id && curvesForwardingIndex(resolveCurves(cs), floatIndexId).length > 0);
+  const swap = swapIndexId ? ` (the floating leg of ${swapIndexId})` : '';
+  const fix = alternative
+    ? `Choose “${alternative.name || alternative.id}”, which has one, or add a ${floatIndexId} curve to this set.`
+    : `Add a curve built on ${floatIndexId} to this set (or choose a set that has one).`;
+  return `Curve set “${setName}” has no curve that forwards ${floatIndexId}${swap}, so forward rates and ATM levels cannot come from the right curve. ${fix}`;
 }

@@ -344,7 +344,30 @@ async def main() -> int:
     print(f"  skipped ({len(report.skipped)}): {', '.join(report.skipped) or '-'}")
     for warning in report.warnings:
         print(f"  WARNING {warning}")
+    missing = [w for w in report.warnings if "not generated" in w]
+    if missing:
+        # Loud, not silent: a sheet the bundle should hold is missing, almost
+        # always because the US Treasury feed did not load (the sheets price
+        # on its curve). Exit 3 so `docker compose ps -a` shows it.
+        quotes = any("quote" in w.lower() for w in missing)
+        print(
+            f"INCOMPLETE: {len(missing)} option sheet(s) not generated"
+            + (
+                " (the USD Treasury curve's quotes have no value: the Treasury feed did not load)"
+                if quotes
+                else ""
+            )
+            + ". Load the feed (`docker compose run --rm treasury-ingest`, then "
+            "`docker compose run --rm roll-dates`) and run "
+            "`docker compose run --rm seed-option-sheets` again.",
+            flush=True,
+        )
+        return EXIT_INCOMPLETE
     return 0
+
+
+EXIT_INCOMPLETE = 3
+"""Exit code when a sheet could not be generated (nothing waits on this one-shot)."""
 
 
 if __name__ == "__main__":

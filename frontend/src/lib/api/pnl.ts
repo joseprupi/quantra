@@ -247,6 +247,11 @@ export interface PnlProgress {
   runs: { a?: ContextRun; b?: ContextRun };
   roll?: PassProgress | null;
   lines?: number | null;
+  /** Every valuation of the report: runs A and B plus every pass (absent on older backends). */
+  overall_total?: number;
+  overall_done?: number;
+  /** True while the passes are not queued yet (counted as B's positions). */
+  overall_estimated?: boolean;
 }
 
 export interface FactorRun {
@@ -417,6 +422,10 @@ export function reportProgressFraction(r: Pick<PnlReport, 'status' | 'progress'>
   if (r.status === 'done') return 1;
   const p = r.progress;
   if (!p) return 0;
+  // Every valuation (A, B and all passes) when the backend counts them.
+  if (typeof p.overall_total === 'number' && p.overall_total > 0) {
+    return Math.max(0, Math.min(1, (p.overall_done ?? 0) / p.overall_total));
+  }
   const frac = (run?: ContextRun) => {
     if (!run) return 0;
     if (run.status === 'done') return 1;

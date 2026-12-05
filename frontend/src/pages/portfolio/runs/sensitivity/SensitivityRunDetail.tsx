@@ -8,6 +8,7 @@
 // and Not included (the reasons in plain words). With "Show technical
 // details" on, a last tab Diagnostics shows how the run was executed.
 // Actions: Cancel, Export CSV.
+import SnapshotWarnings from '../SnapshotWarnings';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import NotFoundState from '../../../../components/entity/NotFoundState';
@@ -87,12 +88,13 @@ export default function SensitivityRunDetail({ id, polling }: { id: string; poll
   useEffect(() => {
     if (!run) return;
     if (!active || Date.now() - summaryAt.current >= SUMMARY_POLL_MS) void loadSummary();
-  }, [run?.progress.done, status, loadSummary]);
+  }, [run?.progress.overall_done ?? run?.progress.done, status, loadSummary]);
 
   // Rows: re-read while the run runs (throttled), once more at the end.
   const [rowsKey, setRowsKey] = useState('0');
   const rowsAt = useRef(0);
-  const done = run?.progress.done ?? 0;
+  // Scenario passes keep the run moving after the base valuation is done.
+  const done = run?.progress.overall_done ?? run?.progress.done ?? 0;
   useEffect(() => {
     if (!run) return;
     if (!active) {
@@ -229,6 +231,7 @@ export default function SensitivityRunDetail({ id, polling }: { id: string; poll
         </div>
       ) : null}
 
+      <SnapshotWarnings warnings={run.snapshot_warnings} technical={technical} />
       <section className="mb-5 rounded-xl border border-line bg-surface-raised p-5" aria-label="Run figures" data-testid="sensitivity-kpis">
         <div className="mb-4">
           <RunProgressBar progress={run.progress} status={run.status} unit={unit} />

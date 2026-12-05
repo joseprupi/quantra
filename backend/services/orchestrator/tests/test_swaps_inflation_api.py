@@ -748,7 +748,7 @@ def test_engine_batch_carries_swap_kind(
     assert response.status_code == HTTPStatus.OK, response.text
     assert len(captured_batches) == 1
     batch = captured_batches[0]
-    assert batch.shared_inputs == {"swap_kind": "zero_coupon"}
+    assert batch.shared_inputs == {"swap_kind": "zero_coupon", "include_flows": False}
 
 
 def test_openapi_schema_advertises_post_route() -> None:
@@ -916,3 +916,49 @@ def test_pricing_history_write_failure_still_returns_pricing_response(
     assert body["pricing_history_id"] is None
     assert body["result"]["npv"] == pytest.approx(42.0)
     assert len(captured_inserts) == 1
+
+
+def test_include_flows_is_sent_and_the_flows_come_back(
+    custom_app_factory: Any,
+    fake_ro_engine: FakeEngine,
+) -> None:
+    """``include_flows`` sets the engine flag and the response carries the legs' flows."""
+
+    from quantra_common.engine_client._generated.quantra.PriceZeroCouponInflationSwapRequest import (  # noqa: E501, PLC0415
+        PriceZeroCouponInflationSwapRequest,
+    )
+    from quantra_common.engine_client._generated.quantra.SwapLegFlow import (  # noqa: PLC0415
+        SwapLegFlowT,
+    )
+
+    fake_ro_engine.set_handler(lambda _sql, _params: [])
+    md = _FakeMdClient(
+        results=[
+            _resolved_quote(canonical_id="EUR.IRS.1Y", value=0.03),
+            _resolved_quote(canonical_id="EUR.HICP.1Y", value=0.02),
+        ]
+    )
+    response = PriceZeroCouponInflationSwapResponseT()
+    swap = ZeroCouponInflationSwapResponseT()
+    swap.npv, swap.fairRate, swap.fixedLegBps = 10.0, 0.02, -45.0
+    swap.fixedLegNpv, swap.inflationLegNpv = -5.0, 15.0
+    flow = SwapLegFlowT()
+    flow.paymentDate = "2031-01-15"
+    flow.amount = 1234.5
+    swap.fixedLegFlows = [flow]
+    swap.inflationLegFlows = [flow]
+    response.swaps = [swap]
+    builder = flatbuffers.Builder(512)
+    builder.Finish(response.Pack(builder))
+    engine = _FakeEngineClient(response=bytes(builder.Output()))
+    client = custom_app_factory(md_client=md, engine_client=engine)
+
+    body = {**_inline_payload(swap_kind="zero_coupon"), "include_flows": True}
+    resp = client.post("/v1/price/swaps/inflation", json=body, headers=_headers())
+    assert resp.status_code == HTTPStatus.OK, resp.text
+    sent = PriceZeroCouponInflationSwapRequest.GetRootAs(engine.calls[0][1], 0)
+    assert sent.IncludeFlows() is True
+    result = resp.json()["result"]
+    assert [f["amount"] for f in result["fixed_leg_flows"]] == [1234.5]
+    assert [f["amount"] for f in result["inflation_leg_flows"]] == [1234.5]
+    assert result["fixed_leg_bps"] == -45.0

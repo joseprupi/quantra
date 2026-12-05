@@ -7,6 +7,7 @@ import {
   deleteTrade,
   loadPricedRequest,
   newTradeId,
+  restoreTradeByUuid,
   saveTrade,
   type DeletedTrade,
   type OwnedEntitySpec,
@@ -42,7 +43,14 @@ export interface ProductEditorOptions<R> {
   thing?: string;
 }
 
-export type EditorStatus = 'loading' | 'notFound' | 'ready';
+export type EditorStatus = 'loading' | 'notFound' | 'deleted' | 'ready';
+
+/** The deleted trade at the page's address (status `deleted`). */
+export interface DeletedTradeInfo {
+  name: string;
+  deletedAt: string | null;
+  recordUuid: string;
+}
 
 export interface Banner {
   tone: 'success' | 'error' | 'info';
@@ -72,6 +80,7 @@ export function useProductEditor<R>(opts: ProductEditorOptions<R>) {
 
   const [status, setStatus] = useState<EditorStatus>(isNew ? 'ready' : 'loading');
   const [entry, setEntry] = useState<StoredEntry<R> | null>(null);
+  const [deletedInfo, setDeletedInfo] = useState<DeletedTradeInfo | null>(null);
   const [name, setName] = useState('');
   const [savedName, setSavedName] = useState('');
   const [reason, setReason] = useState('');
@@ -118,6 +127,22 @@ export function useProductEditor<R>(opts: ProductEditorOptions<R>) {
     markClean();
   }, [markClean]);
 
+  const findDeletedTrade = useCallback(async (id: string): Promise<DeletedTradeInfo | null> => {
+    const store = optsRef.current.store;
+    if (!store.findDeleted) return null;
+    try {
+      const hit = await store.findDeleted(id);
+      if (!hit?.entry.recordUuid) return null;
+      return {
+        name: hit.entry.name || store.deriveName(hit.entry.request),
+        deletedAt: hit.deletedAt,
+        recordUuid: hit.entry.recordUuid,
+      };
+    } catch {
+      return null;
+    }
+  }, []);
+
   useEffect(() => {
     if (isNew) {
       if (heldId.current !== reserved.current) {
@@ -155,9 +180,14 @@ export function useProductEditor<R>(opts: ProductEditorOptions<R>) {
       // A newer route took over while this one loaded.
       if (heldId.current !== id) return;
       if (!found) {
-        setStatus('notFound');
+        // A deleted trade keeps its address: offer Restore instead of "not found".
+        const gone = await findDeletedTrade(id);
+        if (heldId.current !== id) return;
+        setDeletedInfo(gone);
+        setStatus(gone ? 'deleted' : 'notFound');
         return;
       }
+      setDeletedInfo(null);
       await hydrateFrom(found);
       if (heldId.current !== id) return;
       if (found.id !== id) {
@@ -329,6 +359,24 @@ export function useProductEditor<R>(opts: ProductEditorOptions<R>) {
     setStatus('ready');
   }, [entry, isNew, opts.routeId, hydrateFrom]);
 
+  /** Undo the delete of the trade at this address and open it. Resolves an error message, or null. */
+  const restoreDeleted = useCallback(async (): Promise<string | null> => {
+    if (!deletedInfo || isNew) return 'Nothing to restore';
+    const store = optsRef.current.store;
+    const id = opts.routeId as string;
+    const problem = await restoreTradeByUuid(store, deletedInfo.recordUuid);
+    if (problem) return problem;
+    store.invalidate?.(id);
+    const found = (await store.getById(id)) ?? (await store.getByUuid(deletedInfo.recordUuid));
+    if (!found) return 'The trade was restored but could not be read back. Reload the page.';
+    heldId.current = id;
+    await hydrateFrom(found);
+    setDeletedInfo(null);
+    setHistoryTick(t => t + 1);
+    setStatus('ready');
+    return null;
+  }, [deletedInfo, isNew, opts.routeId, hydrateFrom]);
+
   return {
     store: opts.store,
     isNew,
@@ -360,6 +408,8 @@ export function useProductEditor<R>(opts: ProductEditorOptions<R>) {
     saveAs: (newName: string) => runSave({ asNew: true, nameOverride: newName }),
     remove,
     restoreVersion,
+    deletedInfo,
+    restoreDeleted,
     historyTick,
     recordUuid: entry?.recordUuid ?? null,
   };

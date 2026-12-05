@@ -4,7 +4,7 @@
 // inline (its curves, spot prices and discount curves still by id).
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { EntityEditorShell, useEntityEditor, type EntityAdapter } from '../../../components/entity';
+import { EntityEditorShell, deletedFromVersions, useEntityEditor, type EntityAdapter } from '../../../components/entity';
 import { usePricingPreflight } from '../../../components/products/PricingDateCheck';
 import ProductResult from '../../../components/products/ProductResult';
 import { formatAmount } from '../../../components/products/productFormat';
@@ -59,6 +59,7 @@ export const commoditySwapAdapter: EntityAdapter<CommoditySwapForm> = {
     unwrapResult(await crud.commoditySwaps.delete(f.id!));
   },
   restore: async id => unwrapResult(await crud.commoditySwaps.restore(id)),
+  findDeleted: id => deletedFromVersions(COMMODITY_SWAPS_PATH)(id),
   validate: f => (f.name.trim() ? (swapProblems(f)[0] ?? null) : 'Enter a name.'),
   comparable: f => ({ name: f.name.trim(), ...tradeFromForm(f) }),
 };

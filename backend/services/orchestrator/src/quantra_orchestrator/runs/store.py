@@ -42,7 +42,8 @@ _RUN_COLUMNS: Final[str] = (
     "r.sensitivity"
 )
 _RUN_SELECT: Final[str] = (
-    f"SELECT {_RUN_COLUMNS}, b.name AS book_name, s.name AS market_snapshot_name "  # noqa: S608
+    f"SELECT {_RUN_COLUMNS}, b.name AS book_name, s.name AS market_snapshot_name, "  # noqa: S608
+    "s.warnings AS market_snapshot_warnings "
     "FROM app.runs AS r "
     "LEFT JOIN app.books AS b ON b.id = r.book_id "
     "LEFT JOIN app.market_snapshots AS s ON s.id = r.market_snapshot_id "
@@ -421,6 +422,60 @@ async def results_page(
     return rows, total, totals
 
 
+async def error_cause_rows(ro: AsyncEngine, run_id: str) -> list[dict[str, Any]]:
+    """A run's refused / failed results grouped by status, code and first detail.
+
+    The first detail (``error->'details'->0``) names the object, date or engine
+    text of most errors; the API reads it into a cause (``runs.causes``).
+    """
+
+    async with ro.connect() as conn:
+        rows = (
+            (
+                await conn.execute(
+                    text(
+                        "SELECT rr.status, coalesce(rr.error->>'code', 'unknown') AS code, "
+                        "rr.error->'details'->0 AS detail, "
+                        "coalesce(jsonb_array_length(CASE WHEN jsonb_typeof(rr.error->'details') "
+                        "  = 'array' THEN rr.error->'details' END), 0) AS n_details, "
+                        "min(rr.error->>'field') AS field, min(rr.error->>'message') AS message, "
+                        "count(*) AS count FROM app.run_results AS rr "
+                        "WHERE rr.run_id = CAST(:run_id AS uuid) AND rr.status <> 'priced' "
+                        "GROUP BY 1, 2, 3, 4 ORDER BY count(*) DESC LIMIT 2000"
+                    ),
+                    {"run_id": run_id},
+                )
+            )
+            .mappings()
+            .all()
+        )
+    return [dict(r) for r in rows]
+
+
+async def object_names(
+    ro: AsyncEngine, owner_uid: str, wanted: dict[str, set[str]]
+) -> dict[str, str]:
+    """``id -> name`` of the caller's objects (``table -> ids``; deleted ones too)."""
+
+    from quantra_orchestrator.runs.causes import NAME_TABLES  # noqa: PLC0415 -- leaf module
+
+    tables = set(NAME_TABLES.values())
+    out: dict[str, str] = {}
+    async with ro.connect() as conn:
+        for table, ids in wanted.items():
+            if table not in tables or not ids:
+                continue
+            rows = await conn.execute(
+                text(
+                    f"SELECT id::text AS id, name FROM app.{table} "  # noqa: S608 -- fixed map
+                    "WHERE owner_uid = :owner AND id = ANY(CAST(:ids AS uuid[]))"
+                ),
+                {"owner": owner_uid, "ids": sorted(ids)},
+            )
+            out.update({str(r.id): str(r.name) for r in rows if r.name})
+    return out
+
+
 async def summary_rows(ro: AsyncEngine, run_id: str) -> dict[str, list[dict[str, Any]]]:
     """Aggregates of one run's results by currency, product, book and error."""
 
@@ -682,7 +737,9 @@ async def plan_next_run(
             text(
                 "UPDATE app.runs SET status = 'running', claimed_by = :runner, "
                 "heartbeat_at = now(), attempts = attempts + 1, "
-                "progress = progress || jsonb_build_object('total', CAST(:total AS int)), "
+                "progress = progress || jsonb_build_object('total', CAST(:total AS int)) "
+                "  || CASE WHEN progress ? 'scenarios' THEN jsonb_build_object('scenario_total', "
+                "    CAST(:total AS int) * (progress->>'scenarios')::int) ELSE '{}'::jsonb END, "
                 "timing = timing || jsonb_build_object('started_at', "
                 "  coalesce(timing->'started_at', to_jsonb(now()))) "
                 "WHERE id = CAST(:id AS uuid)"
@@ -777,7 +834,8 @@ async def refresh_progress(rw: AsyncEngine, run_id: str) -> None:
     async with rw.begin() as conn:
         await conn.execute(
             text(
-                "UPDATE app.runs AS r SET heartbeat_at = now(), progress = jsonb_build_object("
+                "UPDATE app.runs AS r SET heartbeat_at = now(), progress = r.progress || "
+                "jsonb_build_object("
                 "  'total', coalesce((r.progress->>'total')::int, 0), "
                 "  'done', c.done, 'priced', c.priced, 'refused', c.refused, 'failed', c.failed, "
                 "  'timed_out', c.timed_out) "
@@ -1013,6 +1071,7 @@ async def maybe_finalize(rw: AsyncEngine, run_id: str) -> str | None:
             # No result rows: the trades the tasks went through.
             done = sum(int((t.get("stats") or {}).get("trades") or 0) for t in tasks)
         progress = {
+            **(run["progress"] or {}),
             "total": int((run["progress"] or {}).get("total") or 0),
             "done": done,
             "priced": int(counts["priced"]),
@@ -1020,6 +1079,9 @@ async def maybe_finalize(rw: AsyncEngine, run_id: str) -> str | None:
             "failed": int(counts["failed"]),
             "timed_out": int(counts["timed_out"]),
         }
+        if final == "done" and "scenario_total" in progress:
+            # Every scenario pass ran (positions refused at the base count as done).
+            progress["scenario_done"] = int(progress["scenario_total"] or 0)
         error = None
         if failed_tasks:
             first = failed_tasks[0].get("error") or {}
@@ -1080,6 +1142,25 @@ async def write_sensitivities(rw: AsyncEngine, rows: Sequence[dict[str, Any]]) -
     async with rw.begin() as conn:
         for i in range(0, len(params), 2000):
             await conn.execute(sql, params[i : i + 2000])
+
+
+async def add_scenario_done(rw: AsyncEngine, run_id: str, count: int) -> None:
+    """A sensitivity run: ``count`` more position x scenario valuations done.
+
+    Capped at ``scenario_total`` (a re-queued task may count a pass twice).
+    """
+
+    async with rw.begin() as conn:
+        await conn.execute(
+            text(
+                "UPDATE app.runs SET heartbeat_at = now(), progress = progress || "
+                "jsonb_build_object('scenario_done', LEAST("
+                "  coalesce((progress->>'scenario_total')::int, 0), "
+                "  coalesce((progress->>'scenario_done')::int, 0) + :n)) "
+                "WHERE id = CAST(:id AS uuid)"
+            ),
+            {"id": run_id, "n": count},
+        )
 
 
 async def add_progress_done(rw: AsyncEngine, run_id: str, count: int) -> None:
@@ -1672,6 +1753,7 @@ __all__ = [
     "RESULT_SORT_KEYS",
     "SENS_SORT_KEYS",
     "add_progress_done",
+    "add_scenario_done",
     "any_active_run",
     "block_status",
     "book_for_run",
@@ -1679,6 +1761,7 @@ __all__ = [
     "claim_task",
     "count_positions",
     "done_position_ids",
+    "error_cause_rows",
     "finish_run_now",
     "finish_task",
     "get_run",
@@ -1690,6 +1773,7 @@ __all__ = [
     "list_runs",
     "maybe_finalize",
     "merge_sensitivity",
+    "object_names",
     "pinned_curves",
     "plan_next_run",
     "recover_stale",

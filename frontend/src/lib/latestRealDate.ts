@@ -1,24 +1,19 @@
 /**
- * Latest real (public) market-data date and the public feeds that are loaded.
+ * The default pricing date and the public feeds that are loaded.
  *
- * A fresh install loads public data on start and then daily. Which feeds run
- * depends on the deployment: the US Treasury and ECB feeds are on by default,
- * FRED needs an API key, and the Bank of England feeds are opt-in. The seeded
- * example curves roll their `reference_date` to the latest date of the first
- * feed that has data, in this order (the backend's own order for rolling the
- * examples):
+ * `GET /v1/market-data/default-as-of` is the one source of the default As-Of:
+ * the date the seeded examples are at (every example and the example books
+ * price on it), else the latest day on which every loaded curve family
+ * (US Treasury; Bank of England SONIA OIS when on) is complete. The backend
+ * rolls the examples and the market-data curves to that date, so pricing
+ * on it works on a fresh install. When the route answers `as_of: null`, or
+ * errors / is missing (older backend), the portal falls back to
+ * `DEFAULT_AS_OF`, else today. The portal no longer derives the default from
+ * `latest-date` (its freshest day of any series is often a synthetic fixing
+ * dated today, and one family alone can land on the other's holiday).
  *
- *   1. Bank of England SONIA OIS (`GBP.RATES.BOE.OIS.`), when loaded;
- *   2. US Treasury official par yields (`USD.RATES.UST.OFFICIAL.`);
- *   3. none: the portal falls back to `DEFAULT_AS_OF`, else today.
- *
- * QuantLib couples the pricing As-Of to the curve's `reference_date`, so the
- * portal's default As-Of follows the same order.
- *
- * `GET /v1/market-data/latest-date?prefix=…` (or `?source=…`) returns the
- * freshest ingested date, or `latest_date: null` (HTTP 200) when nothing has
- * been ingested. Every helper here degrades to the existing default when the
- * endpoint is empty, errors, or is unreachable.
+ * `GET /v1/market-data/latest-date?prefix=…` / `?source=…` still tells which
+ * feeds have data (`fetchLoadedPublicFeeds`).
  */
 
 import { orchestratorGet } from './api/orchestrator';
@@ -30,9 +25,6 @@ export const GBP_OIS_PREFIX = 'GBP.RATES.BOE.OIS.';
 
 /** Canonical-id prefix for the US Treasury official par yields (on by default). */
 export const UST_OFFICIAL_PREFIX = 'USD.RATES.UST.OFFICIAL.';
-
-/** The order the backend uses to pick the date the examples roll to. */
-export const EXAMPLE_DATE_PREFIXES: readonly string[] = [GBP_OIS_PREFIX, UST_OFFICIAL_PREFIX];
 
 /** Public feeds by their `md.quote_points.source` tag, in display order. */
 export const PUBLIC_FEEDS: ReadonlyArray<{ source: string; label: string }> = [
@@ -66,31 +58,56 @@ const cache = new Map<string, { at: number; value: Promise<string | null> }>();
 export function clearLatestRealDateCache(): void {
   cache.clear();
   feedsCache = null;
+  defaultCache = null;
 }
 
-/**
- * The freshest ingested real-data business date. With a `prefix`, for that
- * canonical-id family only. Without one, the date the seeded examples roll to:
- * the first of `EXAMPLE_DATE_PREFIXES` that has data (Bank of England SONIA
- * OIS, else US Treasury official). Returns `null` when nothing has data, the
- * value is malformed, or the endpoint errors / is unreachable; callers then
- * fall back to the existing default.
- */
-export function fetchLatestRealDate(prefix?: string): Promise<string | null> {
-  const key = prefix ?? '*examples*';
-  const hit = cache.get(key);
-  if (hit && Date.now() - hit.at < CACHE_MS) return hit.value;
-  const value = prefix !== undefined ? requestLatestRealDate({ prefix }) : requestExampleDate();
-  cache.set(key, { at: Date.now(), value });
+/** `GET /v1/market-data/default-as-of`. */
+export interface DefaultAsOfInfo {
+  /** The default pricing date, or null when neither examples nor curve data exist. */
+  as_of: string | null;
+  source: 'examples' | 'market_data' | null;
+  /** Latest day every loaded curve family is complete (null: no curve feed has data). */
+  market_data_date: string | null;
+  examples_date: string | null;
+  families?: Record<string, string>;
+}
+
+let defaultCache: { at: number; value: Promise<DefaultAsOfInfo | null> } | null = null;
+
+const isoOrNull = (v: unknown): string | null => (typeof v === 'string' && ISO_DATE.test(v) ? v : null);
+
+/** The default-date answer of the backend, or null when the route errors or is missing. Cached for a minute. */
+export function fetchDefaultAsOfInfo(): Promise<DefaultAsOfInfo | null> {
+  if (defaultCache && Date.now() - defaultCache.at < CACHE_MS) return defaultCache.value;
+  const value = orchestratorGet<DefaultAsOfInfo>('/v1/market-data/default-as-of', { quiet: true }).then(res => {
+    if (!res.ok || !res.data || typeof res.data !== 'object') return null;
+    const d = res.data;
+    return {
+      as_of: isoOrNull(d.as_of),
+      source: d.source === 'examples' || d.source === 'market_data' ? d.source : null,
+      market_data_date: isoOrNull(d.market_data_date),
+      examples_date: isoOrNull(d.examples_date),
+      families: d.families ?? {},
+    };
+  }).catch(() => null);
+  defaultCache = { at: Date.now(), value };
   return value;
 }
 
-async function requestExampleDate(): Promise<string | null> {
-  for (const prefix of EXAMPLE_DATE_PREFIXES) {
-    const date = await requestLatestRealDate({ prefix });
-    if (date) return date;
-  }
-  return null;
+/**
+ * With a `prefix`: the freshest ingested date of that canonical-id family.
+ * Without one: the default pricing date from `default-as-of` (see the module
+ * comment). Returns `null` when there is none, the value is malformed, or the
+ * endpoint errors / is unreachable; callers then fall back to the existing
+ * default.
+ */
+export function fetchLatestRealDate(prefix?: string): Promise<string | null> {
+  if (prefix === undefined) return fetchDefaultAsOfInfo().then(info => info?.as_of ?? null);
+  const hit = cache.get(prefix);
+  if (hit && Date.now() - hit.at < CACHE_MS) return hit.value;
+  const value = requestLatestRealDate({ prefix });
+  cache.set(prefix, { at: Date.now(), value });
+  return value;
 }
 
 async function requestLatestRealDate(filter: { prefix?: string; source?: string }): Promise<string | null> {
@@ -127,9 +144,9 @@ export function fetchLoadedPublicFeeds(): Promise<string[]> {
 }
 
 /**
- * Resolve the pricing As-Of default: the date the examples roll to (Bank of
- * England SONIA OIS, else US Treasury official), otherwise the static default
- * (`DEFAULT_AS_OF` runtime override, else today).
+ * Resolve the pricing As-Of default: the backend's default date
+ * (`default-as-of`), otherwise the static default (`DEFAULT_AS_OF` runtime
+ * override, else today).
  */
 export async function resolveDefaultAsOf(): Promise<string> {
   const real = await fetchLatestRealDate();
