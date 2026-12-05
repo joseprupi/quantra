@@ -15,6 +15,7 @@ import {
   type MarketSelection,
 } from './equityVolApi';
 import { returnedPayloads } from './mapping';
+import { calendarCell, fitActionCell, showSviNote } from './surfaceChoice';
 import type { CalibrateResponse, FitMethod, ForwardsResponse, OptionQuoteLine } from './types';
 import { CheckRow, ErrorBox, FIELD_GRID, Field, Flag, RunButton, StepCard, fmt, useLongCall } from './ui';
 
@@ -189,7 +190,7 @@ export default function CalibratePanel({
             {payloads.map((p) => <Flag key={p.key} ok={p.arbitrageFree} label={`${p.label} local vol`} />)}
           </div>
           {r.svi_local_vol_refit_action && <div className="text-[11px] text-fg-muted">SVI local-vol refit: {r.svi_local_vol_refit_action}</div>}
-          {r.vol_surface_spec_svi_note && <div className="text-[11px] text-fg-muted">{r.vol_surface_spec_svi_note}</div>}
+          {showSviNote(r) && <div className="text-[11px] text-fg-muted" data-testid="eq-calibrate-svi-note">Note: {r.vol_surface_spec_svi_note}</div>}
 
           <div className="overflow-x-auto border border-line rounded-lg">
             <table className="w-full text-xs tabular-nums" data-testid="eq-calibrate-expiries">
@@ -207,14 +208,10 @@ export default function CalibratePanel({
                     <td className="px-2 py-1">{e.quotes_used ?? '—'}</td>
                     <td className="px-2 py-1">{e.quotes_dropped ?? '—'}</td>
                     <td className="px-2 py-1 max-w-[320px] truncate" title={e.butterfly_action}>
-                      {[
-                        e.svi ? `a ${fmt(e.svi.a, 5)} b ${fmt(e.svi.b, 5)} ρ ${fmt(e.svi.rho, 3)} m ${fmt(e.svi.m, 4)} σ ${fmt(e.svi.sigma, 4)}` : '',
-                        e.butterfly_action ?? '',
-                        e.grid_points_filled !== undefined ? `grid points filled ${e.grid_points_filled}` : '',
-                      ].filter(Boolean).join(' · ')}
+                      {fitActionCell(e, e.svi ? `a ${fmt(e.svi.a, 5)} b ${fmt(e.svi.b, 5)} ρ ${fmt(e.svi.rho, 3)} m ${fmt(e.svi.m, 4)} σ ${fmt(e.svi.sigma, 4)}` : '')}
                     </td>
                     <td className="px-2 py-1 max-w-[240px] truncate" title={e.calendar_fit_action}>
-                      {e.calendar_action ?? ''}{e.calendar_violations !== undefined ? ` (${e.calendar_violations} violations)` : ''}
+                      {calendarCell(e)}
                     </td>
                   </tr>
                 ))}

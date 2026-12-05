@@ -16,6 +16,7 @@ import type { Curve } from '../../../../lib/types';
 import { QuotePointsSurface3D, SmileChart, type Marker3D } from './charts';
 import { AtmErrorChart, FitHeatmaps, LocalVolMap, McErrorChart, ResidualMap } from './ValidationCharts';
 import { clampFor, smileBand } from './validationCharts';
+import { savedSurfaceLabel, surfaceMismatch } from './surfaceChoice';
 import {
   DEFAULT_BANDS,
   buildValidateRequest,
@@ -45,6 +46,8 @@ import { ButtonRow, CheckRow, ErrorBox, FIELD_GRID, Field, RunButton, StepCard, 
 import { ERROR_MARK, WARN_MARK } from '../theme';
 import ResidualSummary, { PTS_UNIT } from '../pipeline/ResidualSummary';
 import { fitResidualNodes } from '../pipeline/residuals';
+
+const NO_SURFACE = 'Choose a surface, or calibrate one in step 2';
 
 const parseEdges = (s: string): number[] => s.split(/[\s,;]+/).filter(Boolean).map(Number);
 
@@ -187,17 +190,39 @@ export default function ValidatePanel({
 
   const preselected = useRef(false);
   const sectionRef = useRef<HTMLDivElement>(null);
+  // Selection rules, each applied once per event so a manual choice made after
+  // it is kept: a link names a surface on open; a new calibration selects the
+  // surface just fitted; a save in this session selects the saved surface. No
+  // arbitrary saved surface is picked on open.
   useEffect(() => {
-    // Default: the surface saved / fitted last; before any, the one a link named.
-    const lastSaved = Object.values(sessionSaved).pop();
-    if (lastSaved && savedSurfaces.some((s) => s.id === lastSaved)) setSurfaceKey(`saved:${lastSaved}`);
-    else if (preselectId && !preselected.current && savedSurfaces.some((s) => s.id === preselectId)) {
+    if (preselectId && !preselected.current && savedSurfaces.some((s) => s.id === preselectId)) {
       preselected.current = true;
       setSurfaceKey(`saved:${preselectId}`);
       if (focus) sectionRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
-    } else if (!surfaceKey && inlineOptions[0]) setSurfaceKey(inlineOptions[0].key);
-    else if (!surfaceKey && savedSurfaces[0]) setSurfaceKey(`saved:${savedSurfaces[0].id}`);
-  }, [sessionSaved, savedSurfaces, inlineOptions.length]);
+    }
+  }, [preselectId, savedSurfaces, focus]);
+
+  const appliedCalibration = useRef<CalibrateResponse | null>(null);
+  useEffect(() => {
+    if (calibration === appliedCalibration.current) return;
+    appliedCalibration.current = calibration;
+    if (!calibration) {
+      // A new sheet or curve dropped the fit: its unsaved payloads are gone.
+      setSurfaceKey((k) => (k.startsWith('inline:') ? '' : k));
+      return;
+    }
+    const first = calibration.save.findIndex((s) => !sessionSaved[s.name]);
+    if (first >= 0) setSurfaceKey(`inline:${first}`);
+  }, [calibration, sessionSaved]);
+
+  const appliedSave = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    const lastSaved = Object.values(sessionSaved).pop();
+    if (!lastSaved || lastSaved === appliedSave.current) return;
+    if (!savedSurfaces.some((s) => s.id === lastSaved)) return; // wait for the reload
+    appliedSave.current = lastSaved;
+    setSurfaceKey(`saved:${lastSaved}`);
+  }, [sessionSaved, savedSurfaces]);
 
   const surfaceUnderTest = (): SurfaceUnderTest => {
     if (surfaceKey.startsWith('saved:')) {
@@ -318,6 +343,14 @@ export default function ValidatePanel({
 
   const inputClass = formStyles.input;
 
+  const selectedSaved = savedId ? savedSurfaces.find((s) => s.id === savedId) : undefined;
+  const mismatch = surfaceMismatch(selectedSaved, { asOf: priceContext.asOf, underlyingId: priceContext.underlyingId });
+  const disabledReason = !surfaceKey
+    ? NO_SURFACE
+    : !market
+      ? 'Load a sheet in step 1 and pick a discounting curve first.'
+      : null;
+
   const linked = preselectId ? savedSurfaces.find((s) => s.id === preselectId) : undefined;
   const linkedProv = linked?.provenance ?? {};
 
@@ -341,10 +374,11 @@ export default function ValidatePanel({
       <div className={FIELD_GRID} data-testid="eq-validate-fields">
         <Field label="Surface" span={2}>
           <select className={inputClass} value={surfaceKey} onChange={(e) => setSurfaceKey(e.target.value)} data-testid="eq-validate-surface">
-            <option value="">Select…</option>
+            <option value="">{NO_SURFACE}</option>
             {inlineOptions.map((o) => <option key={o.key} value={o.key}>{o.label}</option>)}
-            {savedSurfaces.map((s) => <option key={s.id} value={`saved:${s.id}`}>{s.name} · {s.kind}</option>)}
+            {savedSurfaces.map((s) => <option key={s.id} value={`saved:${s.id}`}>{savedSurfaceLabel(s)}</option>)}
           </select>
+          {mismatch && <div className="text-[11px] text-warn mt-1" data-testid="eq-validate-surface-mismatch">{mismatch}</div>}
           <button type="button" className="text-[11px] underline text-fg-muted mt-1" onClick={reloadSaved}>reload saved surfaces</button>
         </Field>
         <Field label="Dividend curve of the underlying" span={2}>
@@ -404,6 +438,9 @@ export default function ValidatePanel({
         <button type="button" className={formStyles.secondaryButton} onClick={() => void run(true)} disabled={!market || !surfaceKey || call.running} data-testid="eq-run-mc">
           Run Monte Carlo
         </button>
+        {disabledReason && !call.running && (
+          <span className="text-xs text-fg-muted" data-testid="eq-validate-disabled-reason">{disabledReason}</span>
+        )}
         {v?.timing?.total_milliseconds !== undefined && !call.running && (
           <span className="text-xs text-fg-muted tabular-nums" data-testid="eq-validate-last-run">last run {fmt(v.timing.total_milliseconds, 0)} ms</span>
         )}
