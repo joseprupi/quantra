@@ -35,7 +35,7 @@ dev = [
     # ``quantra-orchestrator`` takes ``grpcio`` as a service-local
     # runtime dep; the stubs are dev-only because they're only needed
     # by mypy.
-    "types-grpcio>=1.0.0",
+    "types-grpcio>=1.85.0.20261122",
     # The orchestrator's optional synthetic-sheet generator (extra ``sheets``)
     # so the dev env and the test gate exercise it; same pin as the extra.
     "QuantLib==1.41",
