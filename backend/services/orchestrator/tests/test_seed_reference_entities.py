@@ -968,3 +968,44 @@ async def test_books_index_is_defined_not_copied_from_an_old_example_row(
         p = books.book_index_payload(market_id, market_id)
         assert p["currency"] in ("EUR", "USD")
         assert p["body"]["local_id"] == books.BOOK_INDEX_IDS[market_id]
+
+
+# --- example commodities book: dated examples removed on upgrade -------------
+
+
+class _PositionsClient:
+    """Positions of one book; DELETE records which positions were removed."""
+
+    def __init__(self, items: list[dict[str, Any]]) -> None:
+        self.items = items
+        self.deleted: list[tuple[str, dict[str, str]]] = []
+
+    async def get(self, path: str, params: dict[str, Any] | None = None) -> _FakeResp:
+        return _FakeResp(200, {"items": [i for i in self.items if i["id"] not in self._gone()]})
+
+    async def delete(self, path: str, headers: dict[str, str] | None = None) -> _FakeResp:
+        self.deleted.append((path, dict(headers or {})))
+        return _FakeResp(204, {})
+
+    def _gone(self) -> set[str]:
+        return {p.rsplit("/", 1)[1] for p, _h in self.deleted}
+
+
+@pytest.mark.asyncio
+async def test_dated_commodity_examples_leave_the_example_book_only() -> None:
+    items = [
+        {"id": "p-dated", "product_kind": "commodity_swaps", "trade_id": "dated-1"},
+        {"id": "p-rolling", "product_kind": "commodity_swaps", "trade_id": "rolling-1"},
+        # Someone else's trade in the example book: kept.
+        {"id": "p-visitor", "product_kind": "commodity_swaps", "trade_id": "visitor-1"},
+        # Same id under another kind: not the dated example.
+        {"id": "p-other-kind", "product_kind": "swaps_ir", "trade_id": "dated-1"},
+    ]
+    client = _PositionsClient(items)
+    seeder = seed.Seeder(client, boe_data=False)
+    await seeder._remove_positions("book-1", {("commodity_swaps", "dated-1")})
+    assert [p for p, _h in client.deleted] == ["/v1/positions/p-dated"]
+    assert client.deleted[0][1]["X-Change-Reason"]
+    # Idempotent: nothing left to remove on a second run.
+    await seeder._remove_positions("book-1", {("commodity_swaps", "dated-1")})
+    assert len(client.deleted) == 1

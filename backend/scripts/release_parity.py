@@ -110,8 +110,16 @@ def record(base: str, out_path: str) -> int:
     out["_commodity_as_of"] = c_as_of
     for row in api.get("/v1/commodity-swaps?limit=200")["items"]:
         if row["name"].startswith(EX) and c_as_of:
-            body = {"commodity_swap_id": row["id"], "as_of": c_as_of[-1]}
-            out[f"cswap|{row['name']}"] = _entry(*api.post("/v1/price/swap/commodity", body))
+            # Each swap prices only at its curves' date: the dated examples at
+            # theirs, the rolling ones at the roll date. Newest date first;
+            # keep the first answer that is not a date refusal.
+            for c_date in reversed(c_as_of):
+                body = {"commodity_swap_id": row["id"], "as_of": c_date}
+                code, res = api.post("/v1/price/swap/commodity", body)
+                refused = isinstance(res, dict) and res.get("code") == "pricing_as_of_mismatch"
+                if not refused or c_date == c_as_of[0]:
+                    break
+            out[f"cswap|{row['name']}"] = _entry(code, res)
     for row in commodity_curves:
         if row["name"].startswith(EX):
             body = {"commodity_curve_id": row["id"]}

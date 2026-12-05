@@ -130,6 +130,22 @@ export default function VolWorkbench() {
   });
   const { sliceMode, setSliceMode } = views;
 
+  // A surface saved from the workbench records the market it was fitted on:
+  // sample it on that curve set, float index and curves (not on whichever set
+  // the page would start on), the same market as Validate from the list.
+  useEffect(() => {
+    const prov = (selectedSurface as unknown as { provenance?: Record<string, unknown> } | undefined)?.provenance;
+    if (!prov || surfaceType !== 'Swaption') return;
+    const str = (v: unknown) => (typeof v === 'string' && v ? v : undefined);
+    if (!str(prov.curve_set_id)) return;
+    pricing.restoreMarket({
+      curveSetId: str(prov.curve_set_id),
+      floatIndexId: str(prov.float_index_id),
+      discountingCurveId: str(prov.discounting_curve_id),
+      forwardingCurveId: str(prov.forwarding_curve_id),
+    });
+  }, [selectedSurface?.id, surfaceType]);
+
   // Keep the editor consistent with the working surface: swaption kind from
   // its shape, an absolute strike axis unless spreads are supported, and the
   // equity cube / slice modes.

@@ -12,9 +12,10 @@ together, and roll back both together.
 
 | Platform | Engine image `ghcr.io/joseprupi/quantra-server` |
 |---|---|
+| 0.13.0 | 0.17.5 |
 | 0.12.0 | 0.17.5 |
 
-Platform 0.12.0 vendors the engine's Python client (batch packing and
+Platforms 0.12.0 and 0.13.0 vendor the engine's Python client (batch packing and
 request blocks) from engine tag `v0.17.5` and stores per-trade request
 blocks keyed by the engine's FlatBuffers schema hash (`schema_hash` in the
 engine's `GET /meta`). On an engine with another schema hash the valuation

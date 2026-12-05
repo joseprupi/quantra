@@ -150,7 +150,11 @@ async def test_roll_bumps_matching_curve_to_latest_date() -> None:
     register, up, version = writes
     # Registration: JSON marker AND the seed's change reason in the history.
     assert "INSERT INTO managed_entities" in register.sql
-    assert "change_reason IN (:seed_reason, :adopt_reason)" in register.sql
+    assert "change_reason = ANY(CAST(:reasons AS text[]))" in register.sql
+    assert register.params["reasons"] == [
+        "seeded reference data (rolled daily)",
+        "adopted as a rolling demo example",
+    ]
     assert register.params["local_id"] == "md-gbp-boe-ois"
     assert register.params["role"] == "md_curve:md-gbp-boe-ois"
     # The UPDATE selects on the registry, never on body JSON.
@@ -336,3 +340,59 @@ async def test_examples_never_follow_series_that_are_not_curve_families() -> Non
     )
     assert result.target_date is None
     assert result.updated == {}
+
+
+# --- example books: the trades that roll with the examples -------------------
+
+
+@pytest.mark.asyncio
+async def test_book_trades_roll_under_their_own_role_and_reason() -> None:
+    from quantra_common.demo_examples import (  # noqa: PLC0415
+        BOOK_ROLE,
+        BOOK_ROLLING_REASON,
+        BOOK_ROLLING_TABLES,
+    )
+
+    forward = {
+        "id": "fx-1",
+        "request": {
+            "maturity_date": "2025-04-15",
+            "seed_example": marker(_EX_ANCHOR),
+        },
+    }
+
+    def handler(sql: str, params: dict[str, Any]) -> list[dict[str, Any]]:
+        s = sql.strip()
+        if s.startswith("SELECT t.id") and params.get("role") == BOOK_ROLE:
+            table = s.split(" FROM ", 1)[1].split()[0]
+            return [forward] if table == "fx_forwards" else []
+        if s.startswith("UPDATE"):
+            return [{"snapshot": {"id": params["id"]}}]
+        return []
+
+    engine = _FakeEngine(handler=handler)
+    result = await roll_seed_examples(
+        app_engine=cast(AsyncEngine, engine),
+        md_engine=cast(AsyncEngine, engine),
+        target_date=_EX_TARGET,
+    )
+    assert result.updated["book:fx_forwards"] == 1
+    assert result.updated["fx_forwards"] == 0
+    # The maturity moves with the anchor (a forward never matures in the book).
+    (update,) = [r for r in engine.recordings if r.sql.strip().startswith("UPDATE")]
+    rolled = json.loads(update.params["c0"])
+    assert rolled["maturity_date"] == "2027-02-14"
+    assert rolled["seed_example"]["anchor"] == _EX_TARGET.isoformat()
+    # Book rows register only with the book reason; examples with the seed's.
+    registers = [
+        r
+        for r in engine.recordings
+        if "INSERT INTO managed_entities" in r.sql and r.params["role"] in {BOOK_ROLE, "example"}
+    ]
+    book = [r for r in registers if r.params["role"] == BOOK_ROLE]
+    assert {r.params["table"] for r in book} == set(BOOK_ROLLING_TABLES)
+    assert all(r.params["reasons"] == [BOOK_ROLLING_REASON] for r in book)
+    examples = [r for r in registers if r.params["role"] == "example"]
+    assert examples
+    assert all(BOOK_ROLLING_REASON not in r.params["reasons"] for r in examples)
+    assert all("change_reason = ANY" in r.sql for r in registers)

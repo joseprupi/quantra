@@ -15,7 +15,7 @@ import {
   setAsOf,
 } from '../lib/ui'
 import { expectSaved } from '../lib/entity'
-import { apiGet, assertPricingParity, boeDataLoaded, capturePricing, exampleDate, waitForRealData } from '../lib/api'
+import { apiGet, apiPost, assertPricingParity, boeDataLoaded, capturePricing, exampleDate, waitForRealData } from '../lib/api'
 import { SEEDED, uniq } from '../lib/stack'
 import { createIborIndex } from '../lib/journeys'
 
@@ -30,6 +30,43 @@ async function ustLatestDate(request: import('@playwright/test').APIRequestConte
   )) as { latest_date: string | null }
   expect(body.latest_date, 'UST data ingested').toBeTruthy()
   return body.latest_date as string
+}
+
+/** Every `calendar` named in a curve's points (its helpers' calendars). */
+function curveCalendars(node: unknown, out = new Set<string>()): Set<string> {
+  if (Array.isArray(node)) node.forEach((n) => curveCalendars(n, out))
+  else if (node && typeof node === 'object') {
+    for (const [k, v] of Object.entries(node)) {
+      if (/calendar$/.test(k) && typeof v === 'string' && v) out.add(v)
+      else curveCalendars(v, out)
+    }
+  }
+  return out
+}
+
+/**
+ * The latest day on or before `onOrBefore` that is a business day of every
+ * calendar the curve's helpers use (asked of the engine, so US holidays such
+ * as Thanksgiving are skipped, not only weekends).
+ */
+async function businessDayForCurve(request: import('@playwright/test').APIRequestContext, curveName: string, onOrBefore: string): Promise<string> {
+  const list = (await apiGet(request, `/v1/curves?limit=200&q=${encodeURIComponent(curveName)}`)) as { items: Array<{ id: string; name: string }> }
+  const row = list.items.find((c) => c.name === curveName)
+  expect(row, `curve "${curveName}"`).toBeTruthy()
+  const curve = await apiGet(request, `/v1/curves/${row!.id}`)
+  const calendars = [...curveCalendars((curve as { points?: unknown }).points)]
+  expect(calendars.length, `calendars of "${curveName}"`).toBeGreaterThan(0)
+  const start = new Date(`${onOrBefore}T00:00:00Z`)
+  start.setUTCDate(start.getUTCDate() - 21)
+  let common: string[] | null = null
+  for (const calendar of calendars) {
+    const r = await apiPost(request, '/v1/calendar/business-days', { calendar, start_date: start.toISOString().slice(0, 10), end_date: onOrBefore })
+    expect(r.status, `business days of ${calendar}: ${JSON.stringify(r.json).slice(0, 200)}`).toBe(200)
+    const dates = (r.json as { dates: string[] }).dates
+    common = common === null ? dates : common.filter((d) => dates.includes(d))
+  }
+  expect(common!.length, `a common business day of ${calendars.join(', ')}`).toBeGreaterThan(0)
+  return common!.sort().at(-1)!
 }
 
 /**
@@ -121,11 +158,13 @@ test.describe('fixed-rate bond — real USD Treasury curve', () => {
     // The API bootstraps curves built from instruments on the pricing As-Of,
     // so their stored date does not block pricing on an earlier day and the
     // page does not hold the click.
+    // A week before the curve date, moved back to a business day of every
+    // calendar the curve's helpers use (a weekday can be a US holiday).
     const ust = await ustLatestDate(request)
     const earlier = new Date(`${ust}T00:00:00Z`)
     earlier.setUTCDate(earlier.getUTCDate() - 7)
-    while ([0, 6].includes(earlier.getUTCDay())) earlier.setUTCDate(earlier.getUTCDate() - 1)
-    const asOf = earlier.toISOString().slice(0, 10)
+    const asOf = await businessDayForCurve(request, SEEDED.usdTreasuryCurveName, earlier.toISOString().slice(0, 10))
+    expect(asOf < ust, `${asOf} is before the curve date ${ust}`).toBe(true)
     await gotoReady(page, '/products/fixed-rate-bond/new')
     await setAsOf(page, asOf)
     await pickStandaloneCurve(page, 'Discount curve', SEEDED.usdTreasuryCurveName)

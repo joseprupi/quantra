@@ -7,7 +7,7 @@
 # produce ONE self-contained file for offline installs:
 # quantra-selfhosted-<version>.tar.gz.
 #
-#   ./make-release-tarball.sh <version>      # e.g. 0.12.0
+#   ./make-release-tarball.sh <version>      # e.g. 0.13.0
 #
 # What goes in the tarball:
 #   - images.tar.gz  <- `docker save` of the 4 in-house images
@@ -36,7 +36,7 @@ SCRIPT_DIR=$(cd -- "$(dirname -- "$0")" && pwd)
 cd "$SCRIPT_DIR"
 
 if [ $# -ne 1 ] || [ -z "$1" ]; then
-  echo "usage: $0 <version>   (e.g. 0.12.0)" >&2
+  echo "usage: $0 <version>   (e.g. 0.13.0)" >&2
   exit 2
 fi
 VERSION="$1"

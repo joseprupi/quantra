@@ -21,7 +21,12 @@ permissions:
 
 jobs:
   e2e:
-    runs-on: ubuntu-latest
+    # Pinned: ubuntu-latest is Ubuntu 26.04 since late 2026, and Playwright
+    # 1.60 (frontend/package-lock.json) has no browser builds for it
+    # ("Playwright does not support chromium on ubuntu26.04-x64"). Move to
+    # ubuntu-latest again once Playwright is upgraded to a release that
+    # supports 26.04.
+    runs-on: ubuntu-24.04
     # From-source image builds, feed ingests and the journey suite.
     timeout-minutes: 45
     env:

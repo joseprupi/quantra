@@ -8,6 +8,8 @@ import {
   indexCurrency,
   missingForwardingCurveNote,
   pickCurveSetForIndex,
+  pickDiscountingCurve,
+  pickForwardingCurve,
   pickDefaultFloatIndex,
   rateFloatIndexOptions,
   swapIndexCurrency,
@@ -41,12 +43,20 @@ export function useVolPricingInputs({
   }, []);
   const [swapIndexId, setSwapIndexId] = useState('EUR_SWAP_6M');
   const [floatIndexId, setFloatIndexId] = useState('EUR_6M');
-  const [discountingCurveId, setDiscountingCurveId] = useState('');
-  const [forwardingCurveId, setForwardingCurveId] = useState('');
+  // A curve the user picked in the select; kept only for the curve set (and,
+  // for forwards, the float index) it was picked on. Otherwise the curves
+  // follow from the set's content (pickDiscountingCurve / pickForwardingCurve).
+  const [discountChoice, setDiscountChoice] = useState<{ key: string; id: string } | null>(null);
+  const [forwardChoice, setForwardChoice] = useState<{ key: string; id: string } | null>(null);
+  const [indicesLoaded, setIndicesLoaded] = useState(false);
 
   useEffect(() => {
     setCurveSets(getSavedCurveSets());
-    indexStore.getAll().then(setAllIndices).catch(() => setAllIndices([]));
+    indexStore
+      .getAll()
+      .then(setAllIndices)
+      .catch(() => setAllIndices([]))
+      .finally(() => setIndicesLoaded(true));
   }, []);
 
   useEffect(() => {
@@ -126,31 +136,64 @@ export function useVolPricingInputs({
     return Math.max(...years);
   }, [curveSet, resolvedCurves]);
 
-  /** Which curve is missing when the selected set does not forward the float index. */
-  const forwardingCurveNote = useMemo(
-    () =>
-      swaption
-        ? missingForwardingCurveNote(curveSet, resolvedCurves, floatIndexId, swapIndexId, curveSets, resolveCurveSetCurves)
-        : null,
-    [swaption, curveSet, resolvedCurves, floatIndexId, swapIndexId, curveSets],
+  // Swaption forwards depend on the float index: no curve is chosen until the
+  // registry is loaded and the float index is settled (otherwise a first pick
+  // made on the placeholder index would forward on the discounting curve).
+  const marketReady =
+    !!curveSet &&
+    (!swaption || (indicesLoaded && (floatIndexOptions.length === 0 || floatIndexOptions.includes(floatIndexId))));
+  const discountKey = selectedCurveSetId;
+  const forwardKey = `${selectedCurveSetId}|${swaption ? floatIndexId : ''}`;
+  const defaultDiscountingCurveId = useMemo(() => pickDiscountingCurve(curveSet, resolvedCurves), [curveSet, resolvedCurves]);
+  const discountingCurveId =
+    discountChoice && discountChoice.key === discountKey && availableCurveIds.includes(discountChoice.id)
+      ? discountChoice.id
+      : defaultDiscountingCurveId;
+  const forwardingPick = useMemo(
+    () => pickForwardingCurve(curveSet, resolvedCurves, swaption ? floatIndexId : '', discountingCurveId),
+    [curveSet, resolvedCurves, swaption, floatIndexId, discountingCurveId],
+  );
+  const userForward =
+    forwardChoice && forwardChoice.key === forwardKey && availableCurveIds.includes(forwardChoice.id) ? forwardChoice.id : null;
+  const forwardingCurveId = marketReady ? userForward ?? forwardingPick.id : '';
+  const setDiscountingCurveId = useCallback((id: string) => setDiscountChoice({ key: discountKey, id }), [discountKey]);
+  const setForwardingCurveId = useCallback((id: string) => setForwardChoice({ key: forwardKey, id }), [forwardKey]);
+  /**
+   * Restore a saved market (curve set, float index, curves) in one go: the
+   * curve choices are keyed on the set and index being restored, not on the
+   * ones on screen.
+   */
+  const restoreMarket = useCallback(
+    (m: { curveSetId?: string; floatIndexId?: string; discountingCurveId?: string; forwardingCurveId?: string }) => {
+      const cs = m.curveSetId ?? selectedCurveSetId;
+      const fi = m.floatIndexId ?? floatIndexId;
+      if (m.curveSetId) setSelectedCurveSetId(m.curveSetId);
+      if (m.floatIndexId) setFloatIndexId(m.floatIndexId);
+      if (m.discountingCurveId) setDiscountChoice({ key: cs, id: m.discountingCurveId });
+      if (m.forwardingCurveId) setForwardChoice({ key: `${cs}|${swaption ? fi : ''}`, id: m.forwardingCurveId });
+    },
+    [selectedCurveSetId, floatIndexId, swaption, setSelectedCurveSetId],
   );
 
-  useEffect(() => {
-    if (!curveSet) return;
-    if (!discountingCurveId || !availableCurveIds.includes(discountingCurveId)) {
-      setDiscountingCurveId(discountCurveCandidates[0] || '');
+  const curveName = useCallback((id: string) => {
+    const c = resolvedCurves.find(x => x.id === id);
+    return c?.name || id;
+  }, [resolvedCurves]);
+
+  /**
+   * One plain line when forwards do not come from a curve built on the float
+   * index: which curve is missing, and which curve the forwards use instead.
+   */
+  const forwardingCurveNote = useMemo(() => {
+    if (!swaption || !marketReady || !forwardingCurveId) return null;
+    const missing = missingForwardingCurveNote(curveSet, resolvedCurves, floatIndexId, swapIndexId, curveSets, resolveCurveSetCurves);
+    if (missing) return `${missing} Forwards now use “${curveName(forwardingCurveId)}”.`;
+    const onIndex = curvesForwardingIndex(resolvedCurves, floatIndexId).map(c => c.id);
+    if (!onIndex.includes(forwardingCurveId)) {
+      return `Forwards use “${curveName(forwardingCurveId)}”, which is not built on ${floatIndexId}; “${curveName(onIndex[0])}” is.`;
     }
-    if (!forwardingCurveId || !availableCurveIds.includes(forwardingCurveId)) {
-      setForwardingCurveId(forwardCurveCandidates[0] || discountCurveCandidates[0] || '');
-    }
-  }, [
-    curveSet,
-    discountingCurveId,
-    forwardingCurveId,
-    availableCurveIds,
-    discountCurveCandidates,
-    forwardCurveCandidates,
-  ]);
+    return null;
+  }, [swaption, marketReady, forwardingCurveId, curveSet, resolvedCurves, floatIndexId, swapIndexId, curveSets, curveName]);
 
   useEffect(() => {
     if (floatIndexOptions.length === 0) return;
@@ -202,6 +245,8 @@ export function useVolPricingInputs({
     setDiscountingCurveId,
     forwardingCurveId,
     setForwardingCurveId,
+    restoreMarket,
+    marketReady,
     derivedCurveHorizonYears,
     floatIndexOptions,
     floatIndexId,

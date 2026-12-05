@@ -163,6 +163,8 @@ export function useVolSampler({
 
   useEffect(() => {
     if (!config.autoRun) return;
+    // Swaption forwards are chosen once the curve set and indices are loaded.
+    if (surfaceType === 'Swaption' && !pricing.marketReady) return;
     const timer = setTimeout(() => {
       runSample({ outputMode: config.outputMode === 'SmileSlice' ? 'SmileSlice' : 'Cube' });
     }, 350);
@@ -178,6 +180,7 @@ export function useVolSampler({
     pricing.selectedCurveSetId,
     pricing.discountingCurveId,
     pricing.forwardingCurveId,
+    pricing.marketReady,
     pricing.floatIndexId,
     pricing.swapIndexId,
     pricing.swapIndexConventions,

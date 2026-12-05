@@ -45,6 +45,17 @@ from typing import Any, Final
 SEED_MARKER_KEY: Final[str] = "seed_example"
 DEMO_SET: Final[str] = "demo"
 
+# Example books (``scripts/seed_demo_books.py``): the trades whose pricing
+# fails once a date passes (a forward or a bond that has matured, a CPI
+# fixing that the example index no longer holds once it rolled) carry the
+# marker too and are created with this change reason; ``roll-curve-dates``
+# registers them (role :data:`BOOK_ROLE`) and moves them with the examples,
+# so the books value at any later date. The other book trades keep their
+# dates (seasoned swaps read their fixings from market-data series).
+BOOK_ROLLING_REASON: Final[str] = "seeded example book (rolled daily)"
+BOOK_ROLE: Final[str] = "example_book"
+BOOK_ROLLING_TABLES: Final[tuple[str, ...]] = ("fx_forwards", "swaps_inflation", "bonds_fixed")
+
 # Table -> JSONB column holding the marker (and the entity's dates).
 MARKER_COLUMNS: Final[dict[str, str]] = {
     "curves": "body",

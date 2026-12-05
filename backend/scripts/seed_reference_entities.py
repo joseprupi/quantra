@@ -1722,9 +1722,9 @@ class Seeder:
                 path, {"name": name, "request": request}, f"trade:{name}"
             )
         await self.seed_portal_rows(ids, trades)
-        await self.seed_commodity_examples()
+        dated_ids = await self.seed_commodity_examples()
         rolling_ids = await self.seed_rolling_commodity_examples(ids["usd_disc"])
-        await self.seed_portfolio_examples(ids, trades, rolling_ids)
+        await self.seed_portfolio_examples(ids, trades, rolling_ids, dated_ids)
         return ids
 
     async def seed_rolling_commodity_examples(self, usd_discount_id: str) -> dict[str, str]:
@@ -1775,6 +1775,7 @@ class Seeder:
         ids: dict[str, str],
         trades: list[tuple[str, str, dict[str, Any]]],
         commodity_ids: dict[str, str],
+        dated_commodity_ids: dict[str, str] | None = None,
     ) -> None:
         """The example book tree, its positions and one market snapshot (idempotent).
 
@@ -1798,6 +1799,13 @@ class Seeder:
         await self._ensure_positions(
             commodities,
             [("commodity_swaps", tid) for _name, tid in sorted(commodity_ids.items())],
+        )
+        # Before 0.13.0 this book held the engine's dated commodity examples,
+        # which price at 2026-11-13 only: their positions are removed (the
+        # swaps themselves stay, outside the books).
+        await self._remove_positions(
+            commodities,
+            {("commodity_swaps", tid) for tid in (dated_commodity_ids or {}).values()},
         )
         await self._ensure_example_snapshot(ids["eur_disc"])
 
@@ -1854,6 +1862,30 @@ class Seeder:
         if resp.status_code != HTTPStatus.CREATED:
             raise RuntimeError(f"positions:{book_id}: {resp.status_code}: {resp.text[:300]}")
         self.created.append(f"positions:{book_id} (+{len(new)})")
+
+    async def _remove_positions(self, book_id: str, refs: set[tuple[str, str]]) -> None:
+        """Soft-delete the positions of ``book_id`` that hold one of ``refs`` (idempotent)."""
+
+        if not refs:
+            return
+        resp = await self.client.get(f"/v1/books/{book_id}/positions", params={"limit": 1000})
+        resp.raise_for_status()
+        gone = [
+            str(p["id"])
+            for p in resp.json()["items"]
+            if (p["product_kind"], str(p["trade_id"])) in refs
+        ]
+        for position_id in gone:
+            resp = await self.client.delete(
+                f"/v1/positions/{position_id}",
+                headers={"X-Change-Reason": "dated example removed from the example book"},
+            )
+            if resp.status_code not in (HTTPStatus.NO_CONTENT, HTTPStatus.NOT_FOUND):
+                raise RuntimeError(
+                    f"positions:{book_id}: DELETE -> {resp.status_code}: {resp.text[:300]}"
+                )
+        if gone:
+            self.created.append(f"positions:{book_id} (-{len(gone)} dated commodity examples)")
 
     async def _ensure_example_snapshot(self, curve_id: str) -> None:
         resp = await self.client.get("/v1/market-snapshots", params={"limit": 200})

@@ -106,8 +106,9 @@ function SwaptionPipeline() {
     swapIndexConventions: pricing.swapIndexConventions,
     discountingCurveId: pricing.discountingCurveId,
     forwardingCurveId: pricing.forwardingCurveId,
+    ready: pricing.marketReady,
   };
-  const marketKey = [market.curveSet?.id, market.floatIndexId, market.discountingCurveId, market.forwardingCurveId, market.swapIndexId].join('|');
+  const marketKey = [market.curveSet?.id, market.floatIndexId, market.discountingCurveId, market.forwardingCurveId, market.swapIndexId, market.ready].join('|');
 
   const onLoaded = (next: LoadedCube) => {
     setLoaded(next);
@@ -225,6 +226,8 @@ function SwaptionPipeline() {
         input_sheet_version: sheet.version ?? null,
         curve_set_id: market.curveSet?.id ?? null,
         float_index_id: market.floatIndexId,
+        discounting_curve_id: market.discountingCurveId,
+        forwarding_curve_id: market.forwardingCurveId,
         swap_index_id: market.swapIndexId,
         engine_request_id: fit.requestId ?? validation?.requestIds[0] ?? null,
         as_of_date: fit.cube.as_of_date,
@@ -252,8 +255,15 @@ function SwaptionPipeline() {
     linkDone.current = true;
     const prov = (spec as unknown as { provenance?: Record<string, unknown> }).provenance ?? {};
     const sheetId = typeof prov.input_sheet_id === 'string' ? prov.input_sheet_id : null;
-    if (typeof prov.curve_set_id === 'string') pricing.setSelectedCurveSetId(prov.curve_set_id);
-    if (typeof prov.float_index_id === 'string') pricing.setFloatIndexId(prov.float_index_id);
+    const str = (v: unknown) => (typeof v === 'string' && v ? v : undefined);
+    // The market the surface was fitted on (surfaces saved before the curves
+    // were recorded fall back to the set's own discounting / forwarding pick).
+    pricing.restoreMarket({
+      curveSetId: str(prov.curve_set_id),
+      floatIndexId: str(prov.float_index_id),
+      discountingCurveId: str(prov.discounting_curve_id),
+      forwardingCurveId: str(prov.forwarding_curve_id),
+    });
     if (!sheetId) {
       setLinkNote(`“${spec.id}” does not record the quotes it was fitted on (saved before the workbench kept them): load its cube in step 1 (From a saved surface or a saved cube), then Validate.`);
       return;

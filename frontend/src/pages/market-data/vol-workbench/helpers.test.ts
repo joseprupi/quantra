@@ -4,6 +4,8 @@ import {
   curvesForwardingIndex,
   missingForwardingCurveNote,
   pickCurveSetForIndex,
+  pickDiscountingCurve,
+  pickForwardingCurve,
   backfillSurfaceAxesFromLegacy,
   bpToStrike,
   buildCubeGeometry,
@@ -553,5 +555,44 @@ describe('curve set for the swaption float index', () => {
     expect(note).toContain('Choose “EUR set”');
     const alone = missingForwardingCurveNote(usd, resolve(usd), 'EURIBOR_6M', 'EUR_SWAP_6M', [usd], resolve);
     expect(alone).toContain('Add a curve built on EURIBOR_6M to this set');
+  });
+});
+
+describe('discounting and forwarding curve of a set', () => {
+  const swapPoint = (index: string) => ({ point_type: 'SwapHelper', point: { rate: 0.02, float_index: { id: index } } });
+  const oisPoint = (index: string) => ({ point_type: 'OISHelper', point: { overnight_index: { id: index } } });
+  const curve = (id: string, role: string, points: unknown[]) => ({ id, name: `${id} name`, role, points }) as unknown as Curve;
+  const set = (refs: Array<[string, string]>) =>
+    ({ id: 's', name: 'S', currency: 'EUR', curve_refs: refs.map(([curve_id, role], i) => ({ id: `r${i}`, curve_id, role })) }) as unknown as CurveSet;
+  const disc = curve('estr', 'discount', [oisPoint('ESTR')]);
+  const fwd = curve('e6m', 'projection', [swapPoint('EURIBOR_6M')]);
+
+  it('takes the curve built on the float index, whatever the order or the role word', () => {
+    for (const curves of [[disc, fwd], [fwd, disc]]) {
+      const cs = set([['estr', 'discount'], ['e6m', 'forward']]);
+      expect(pickDiscountingCurve(cs, curves)).toBe('estr');
+      expect(pickForwardingCurve(cs, curves, 'EURIBOR_6M', 'estr')).toEqual({ id: 'e6m', onIndex: true });
+    }
+  });
+
+  it('never forwards on the discounting curve when another curve is built on the index', () => {
+    // The discount curve is also quoted on the index (dual use): the non-discount one wins.
+    const both = curve('estr', 'discount', [swapPoint('EURIBOR_6M')]);
+    expect(pickForwardingCurve(set([['estr', 'discount'], ['e6m', 'forward']]), [both, fwd], 'EURIBOR_6M', 'estr').id).toBe('e6m');
+    // Single-curve set built on the index: that curve forwards (it is on the index).
+    expect(pickForwardingCurve(set([['estr', 'discount']]), [both], 'EURIBOR_6M', 'estr')).toEqual({ id: 'estr', onIndex: true });
+  });
+
+  it('without a curve on the index: a forward curve of the set, else another curve, else the discounting curve (not on the index)', () => {
+    const other = curve('e3m', 'projection', [swapPoint('EURIBOR_3M')]);
+    expect(pickForwardingCurve(set([['estr', 'discount'], ['e3m', 'forward']]), [disc, other], 'EURIBOR_6M', 'estr')).toEqual({ id: 'e3m', onIndex: false });
+    expect(pickForwardingCurve(set([['estr', 'discount']]), [disc], 'EURIBOR_6M', 'estr')).toEqual({ id: 'estr', onIndex: false });
+    expect(pickForwardingCurve(null, [], 'EURIBOR_6M', '')).toEqual({ id: '', onIndex: false });
+  });
+
+  it('discounting: the set marks it, else the curve role, else the first curve', () => {
+    expect(pickDiscountingCurve(set([['e6m', 'forward'], ['estr', 'discount']]), [fwd, disc])).toBe('estr');
+    expect(pickDiscountingCurve(set([]), [fwd, disc])).toBe('estr');
+    expect(pickDiscountingCurve(set([]), [fwd])).toBe('e6m');
   });
 });

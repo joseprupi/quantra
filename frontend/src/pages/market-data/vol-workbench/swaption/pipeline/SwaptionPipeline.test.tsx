@@ -42,7 +42,8 @@ vi.mock('../../../../../lib/storage/curveSets', () => ({
     { id: 'usd_disc', role: 'discount', day_counter: 'Actual365Fixed', interpolator: 'LogLinear', bootstrap_trait: 'Discount', reference_date: '2026-11-19', points: [] },
   ] : [
     { id: 'eur_disc', role: 'discount', day_counter: 'Actual365Fixed', interpolator: 'LogLinear', bootstrap_trait: 'Discount', reference_date: '2026-11-19', points: [swapPoint(2, 0.025), swapPoint(30, 0.03)] },
-    { id: 'eur_fwd', role: 'forward', day_counter: 'Actual365Fixed', interpolator: 'LogLinear', bootstrap_trait: 'Discount', reference_date: '2026-11-19', points: [swapPoint(2, 0.027), swapPoint(30, 0.032)] },
+    // Seeded sets mark the forwarding curve 'projection': the pick reads what the curve is built on, not the role word.
+    { id: 'eur_fwd', role: 'projection', day_counter: 'Actual365Fixed', interpolator: 'LogLinear', bootstrap_trait: 'Discount', reference_date: '2026-11-19', points: [swapPoint(2, 0.027), swapPoint(30, 0.032)] },
   ],
 }));
 vi.mock('../../../../../lib/storage/indices', async () => {
@@ -122,6 +123,7 @@ describe('SwaptionPipeline (orchestrator mocked)', () => {
     expect(surfaceReq.queries[1].strike_grid.strikes.length).toBeGreaterThan(3);
     expect(surfaceReq.pricing.as_of_date).toBe('2026-11-19');
     expect(surfaceReq.queries[1].discounting_curve_id).toBe('eur_disc');
+    expect(screen.getByTestId('sw-forward-curve')).toHaveValue('eur_fwd');
     expect(screen.getByTestId('sw-surface-3d')).toHaveAttribute('data-regions', 'yes');
     fireEvent.click(screen.getByTestId('sw-surface-mode-heatmap'));
     expect(screen.getByTestId('sw-surface-heatmap')).toHaveAttribute('data-rows', '2');
@@ -148,8 +150,14 @@ describe('SwaptionPipeline (orchestrator mocked)', () => {
       curve_set_id: 'cs_eur',
       float_index_id: 'EURIBOR_6M',
       swap_index_id: 'EUR_SWAP_6M',
+      discounting_curve_id: 'eur_disc',
+      forwarding_curve_id: 'eur_fwd',
       saved_from: 'vol workbench',
     });
+    // Every read of the session forwarded on the curve built on EURIBOR_6M.
+    const sessionQueries = posted('/v1/vol-surfaces/sample').flatMap((b: any) => b.queries);
+    expect(sessionQueries.length).toBeGreaterThan(2);
+    for (const q of sessionQueries) expect(q).toMatchObject({ discounting_curve_id: 'eur_disc', forwarding_curve_id: 'eur_fwd' });
     expect(screen.getByTestId('sw-hw-link')).toHaveAttribute('href', `/models/swaption/new?vol_surface=${encodeURIComponent(saved.id)}`);
     first.unmount();
 
@@ -165,6 +173,9 @@ describe('SwaptionPipeline (orchestrator mocked)', () => {
     expect(within(again).getByTestId('sw-residuals-n')).toHaveTextContent('6');
     expect(screen.getByTestId('sw-cube-origin')).toHaveTextContent('saved sheet');
     expect(screen.getByTestId('sw-save-surface')).toBeDisabled();
+    const linkQueries = posted('/v1/vol-surfaces/sample').flatMap((b: any) => b.queries);
+    expect(linkQueries.length).toBeGreaterThan(0);
+    for (const q of linkQueries) expect(q).toMatchObject({ discounting_curve_id: 'eur_disc', forwarding_curve_id: 'eur_fwd' });
   }, 20000);
 
   it('says why a surface that does not record its quotes cannot be validated from a link', async () => {

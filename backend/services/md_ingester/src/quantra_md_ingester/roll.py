@@ -39,6 +39,11 @@ Safety properties:
 * **idempotent** — an entity already at the target date is not touched (no
   version row either).
 
+The example books' trades that would stop pricing as dates pass (forwards,
+inflation swaps, fixed bonds: ``BOOK_ROLLING_TABLES``) roll the same way under
+their own role (``BOOK_ROLE``), registered by the books seed's creation reason
+``BOOK_ROLLING_REASON`` plus the marker.
+
 All SQL is unqualified and relies on the pinned per-role ``search_path``
 exactly like :mod:`quantra_md_ingester.writer` / :mod:`quantra_md_ingester.series`.
 """
@@ -57,6 +62,9 @@ from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 from quantra_common import commodity_examples
 from quantra_common.db import make_app_engine
 from quantra_common.demo_examples import (
+    BOOK_ROLE,
+    BOOK_ROLLING_REASON,
+    BOOK_ROLLING_TABLES,
     EXTRA_JSON_COLUMNS,
     MARKER_COLUMNS,
     REFERENCE_DATE_TABLES,
@@ -158,7 +166,7 @@ _REGISTER_SQL: Final[str] = """
       AND EXISTS (
         SELECT 1 FROM entity_versions AS v
         WHERE v.entity_type = :table AND v.entity_id = t.id
-          AND v.change_reason IN (:seed_reason, :adopt_reason)
+          AND v.change_reason = ANY(CAST(:reasons AS text[]))
       )
     ON CONFLICT DO NOTHING
 """
@@ -203,8 +211,13 @@ async def _register(
     role: str,
     owner_uid: str,
     extra: dict[str, object] | None = None,
+    reasons: tuple[str, ...] = (),
 ) -> int:
-    """Register the seeded rows of ``table`` (see :data:`_REGISTER_SQL`)."""
+    """Register the seeded rows of ``table`` (see :data:`_REGISTER_SQL`).
+
+    ``reasons``: the creation reasons that qualify (default: the seed's and
+    the adoption's).
+    """
 
     # ``table`` and ``marker_sql`` come from fixed maps in this module.
     sql = _REGISTER_SQL.format(table=table, marker_sql=marker_sql)
@@ -214,8 +227,7 @@ async def _register(
             "table": table,
             "role": role,
             "owner_uid": owner_uid,
-            "seed_reason": SEED_CHANGE_REASON,
-            "adopt_reason": ADOPT_CHANGE_REASON,
+            "reasons": list(reasons or (SEED_CHANGE_REASON, ADOPT_CHANGE_REASON)),
             **(extra or {}),
         },
     )
@@ -353,7 +365,13 @@ async def latest_example_date(md_engine: AsyncEngine) -> date | None:
 
 
 async def _roll_example_table(
-    app_engine: AsyncEngine, *, table: str, owner_uid: str, target: date
+    app_engine: AsyncEngine,
+    *,
+    table: str,
+    owner_uid: str,
+    target: date,
+    role: str = EXAMPLE_ROLE,
+    reasons: tuple[str, ...] = (),
 ) -> int:
     marker_col = MARKER_COLUMNS[table]
     extra_cols = EXTRA_JSON_COLUMNS.get(table, ())
@@ -371,14 +389,15 @@ async def _roll_example_table(
             conn,
             table=table,
             marker_sql=f"(t.{marker_col} -> '{SEED_MARKER_KEY}') IS NOT NULL",
-            role=EXAMPLE_ROLE,
+            role=role,
             owner_uid=owner_uid,
+            reasons=reasons,
         )
         rows = (
             (
                 await conn.execute(
                     text(select_sql),
-                    {"owner_uid": owner_uid, "table": table, "role": EXAMPLE_ROLE},
+                    {"owner_uid": owner_uid, "table": table, "role": role},
                 )
             )
             .mappings()
@@ -440,6 +459,17 @@ async def roll_seed_examples(
         for table in MARKER_COLUMNS:
             updated[table] = await _roll_example_table(
                 app_engine, table=table, owner_uid=owner_uid, target=target
+            )
+        # The example books' trades that would stop pricing as dates pass
+        # (quantra_common.demo_examples.BOOK_ROLLING_TABLES).
+        for table in BOOK_ROLLING_TABLES:
+            updated[f"book:{table}"] = await _roll_example_table(
+                app_engine,
+                table=table,
+                owner_uid=owner_uid,
+                target=target,
+                role=BOOK_ROLE,
+                reasons=(BOOK_ROLLING_REASON,),
             )
         updated.update(
             await roll_commodity_examples(app_engine=app_engine, owner_uid=owner_uid, target=target)

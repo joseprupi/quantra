@@ -38,8 +38,8 @@ describe('AboutPanel (About Quantra version info)', () => {
     );
 
     // Web-client version comes from the build-time constant (__APP_VERSION__),
-    // which Vite `define` injects as the package.json version ("0.12.0").
-    expect(screen.getByText('0.12.0')).toBeInTheDocument();
+    // which Vite `define` injects as the package.json version ("0.13.0").
+    expect(screen.getByText('0.13.0')).toBeInTheDocument();
 
     // Backend + engine populate from the fetched contract.
     await waitFor(() => {
@@ -93,7 +93,7 @@ describe('AboutPanel (About Quantra version info)', () => {
 
     // Web-client row still renders immediately (no network needed).
     expect(screen.getByText('Web client')).toBeInTheDocument();
-    expect(screen.getByText('0.12.0')).toBeInTheDocument();
+    expect(screen.getByText('0.13.0')).toBeInTheDocument();
     // Backend + engine show the subtle loading indicator.
     expect(screen.getAllByText('Loading…').length).toBeGreaterThanOrEqual(2);
   });
@@ -110,7 +110,7 @@ describe('AboutPanel (About Quantra version info)', () => {
 
     // Panel + web-client row survive the failure.
     expect(screen.getByRole('dialog', { name: 'About Quantra' })).toBeInTheDocument();
-    expect(screen.getByText('0.12.0')).toBeInTheDocument();
+    expect(screen.getByText('0.13.0')).toBeInTheDocument();
 
     // Backend + engine degrade to "Unavailable", never blank/crash.
     await waitFor(() => {

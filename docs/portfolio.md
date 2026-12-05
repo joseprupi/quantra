@@ -1268,16 +1268,40 @@ series starts, all 13 months before the date when it is empty, e.g. without
 and the publisher did not), `Example · EUR/USD spot (synthetic 1.0850)`, `Example · Hull-White
 lattice (synthetic a 3%, sigma 1%)`, and after the trades the snapshot
 `Example · Books EOD <date>`. Inflation swaps start a week after the date (no
-CPI history is seeded); commodity swaps price at 2026-11-13, their own date.
+CPI history is seeded); commodity swaps copy the rolling commodity examples
+(a synthetic contract rebuilt at the examples' date).
 
-The books price at the seed date with that snapshot, and on later dates: the
-fixings of the new days come from the series as the daily jobs load them (a
-snapshot built that day freezes them). Measured 2026-11-20 on a fresh stack
-(FRED key set, large seed): `Example · Multi-asset desk` valued on a snapshot
-dated 2026-11-20 prices 950 of 1,000 trades, 0 `missing_required_fixing`; the
-50 others are the commodity swaps (`pricing_as_of_mismatch`, their curves are
-dated 2026-11-13). Without `FRED_API_KEY` the SOFR and ESTR series stay empty
-and the seasoned trades on them need fixings for every day after the seed.
+**Later dates.** The trades that would stop pricing as dates pass roll with
+the examples: FX forwards (they would mature), zero-coupon inflation swaps
+(they read the CPI fixings of the example index, which roll with the
+examples) and fixed bonds (they would mature) carry the examples' roll marker
+and the creation reason `seeded example book (rolled daily)`;
+`roll-curve-dates` registers them (`app.managed_entities`, role
+`example_book`) and moves their dates with the examples every day, with an
+audit version per row. Commodity swaps roll with their contract. The seasoned
+swaps, bonds, CDS, swaptions and options keep their dates: the fixings of the
+new days come from the series as the daily jobs load them (a snapshot built
+that day freezes them). Without `FRED_API_KEY` the SOFR and ESTR series stay
+empty and the seasoned trades on them need fixings for every day after the
+seed. Valued on a snapshot taken at a later date (the daily end-of-day
+snapshot), the books price every trade; a snapshot taken before a roll keeps
+the market of its date, so the rolled trades may not price on it. Measured
+2026-12-05: books seeded at 2026-06-03, examples rolled to 2026-12-03, a
+snapshot of that day: `Example · Multi-asset desk` 1,000 of 1,000,
+`Example · EUR` 7 of 7, `Example · Commodities` 3 of 3.
+
+**Books written by an older seed** (0.12.0 and earlier: dated commodity
+swaps, forwards and inflation swaps that do not roll) are rebuilt by the
+same one-shot: a book is rebuilt when it holds a position created by the
+seed whose trade, of a rolling kind, was not created with the rolling reason.
+The rebuild keeps the book (runs and P&L reports keep pointing at it),
+soft-deletes the positions the seed created there and their trades (record
+and priced row) when the seed created them, never an `Example · ...` trade
+and never a trade another live position holds, with a version reason
+`example book rebuilt by a newer seed`, then writes the current trades and a
+snapshot `Example · Books EOD <date> (rebuilt)`. Positions and trades someone
+else added to an example book stay. Deleted rows stay readable in their
+history and in the runs that valued them.
 
 Writes go through the repository (`CrudRepository.bulk_insert_in`), one
 transaction per 1,000 trades with their positions and audit versions. On the

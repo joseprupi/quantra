@@ -49,6 +49,15 @@ transaction per 1,000 trades with their positions and audit versions, not one
 HTTP call per trade. Market objects and books are created over HTTP (the API
 rules apply). Idempotent: a book that exists is skipped with its trades.
 
+FX forwards, inflation swaps and fixed bonds roll with the examples
+(``quantra_common.demo_examples.BOOK_ROLLING_TABLES``: roll marker + creation
+reason ``BOOK_ROLLING_REASON``), so the books still value at later dates. A
+book written by an older seed (a seeded position of a rolling kind whose trade
+lacks the rolling reason) is rebuilt in place: the positions and trades this
+seed created there are soft-deleted (never an example, never a trade another
+live position holds) and the current trades are written (:func:`stale_books`,
+:func:`retire_seeded_positions`).
+
 Environment: ``QUANTRA_ORCH_URL`` (default ``http://localhost:8080``),
 ``POSTGRES_DSN_APP_RW`` (the ``app_rw`` DSN), ``QUANTRA_SEED_DEMO_BOOKS``,
 ``QUANTRA_MD_URL`` (the market-data service, default ``http://market_data:8082``).
@@ -79,6 +88,12 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 
 from quantra_common import commodity_examples
+from quantra_common.demo_examples import (
+    BOOK_ROLLING_REASON,
+    BOOK_ROLLING_TABLES,
+    SEED_MARKER_KEY,
+    marker,
+)
 from quantra_orchestrator.data.repository import CrudRepository
 from quantra_orchestrator.data.specs import POSITIONS_SPEC
 from quantra_orchestrator.portfolio.kinds import PRODUCT_KINDS
@@ -87,6 +102,8 @@ EX: Final[str] = "Example · "
 SEED: Final[int] = 20261120
 CHUNK: Final[int] = 1000
 REASON: Final[str] = "seeded example book"
+#: Change reason of the trades, positions and snapshot a rebuild removes.
+REBUILD_REASON: Final[str] = "example book rebuilt by a newer seed"
 SYNTHETIC: Final[str] = "Synthetic demo data (not market quotes)."
 
 COUNTERPARTIES: Final[tuple[str, ...]] = (
@@ -1200,7 +1217,8 @@ class TradeFactory:
             },
         }
         verb = "buy" if direction == "BuyBase" else "sell"
-        name = self._name(info, f"EUR/USD forward {verb} EUR {maturity.isoformat()}")
+        # No date in the name: the forward rolls with the examples.
+        name = self._name(info, f"EUR/USD forward {verb} EUR, {months} months")
         return self._row("fx_forwards", book, name, body, info)
 
     def inflation(self, book: str) -> Draft:
@@ -1339,10 +1357,37 @@ async def ensure_books(api: Api, keys: list[str]) -> tuple[dict[str, str], list[
     return ids, created
 
 
+def _trade_reason(kind: str) -> str:
+    """The creation reason of a book trade row: what the roll job registers it by."""
+
+    if kind == "commodity_swaps":
+        return commodity_examples.ROLLING_REASON
+    if kind in BOOK_ROLLING_TABLES:
+        return BOOK_ROLLING_REASON
+    return REASON
+
+
+def _marked(kind: str, request: dict[str, Any], as_of: date) -> dict[str, Any]:
+    """``request`` with the roll marker when ``kind`` rolls with the examples."""
+
+    if kind not in BOOK_ROLLING_TABLES:
+        return request
+    return {**request, SEED_MARKER_KEY: marker(as_of)}
+
+
 async def write_drafts(
-    engine: AsyncEngine, owner_uid: str, book_ids: dict[str, str], drafts: list[Draft]
+    engine: AsyncEngine,
+    owner_uid: str,
+    book_ids: dict[str, str],
+    drafts: list[Draft],
+    as_of: date,
 ) -> dict[str, int]:
-    """Insert the trades and their positions, one transaction per ``CHUNK`` trades."""
+    """Insert the trades and their positions, one transaction per ``CHUNK`` trades.
+
+    The trades of :data:`BOOK_ROLLING_TABLES` carry the roll marker (anchored
+    at ``as_of``) in the priced row and in the record, and the creation reason
+    ``BOOK_ROLLING_REASON``: ``roll-curve-dates`` moves them with the examples.
+    """
 
     written: Counter[str] = Counter()
     positions = CrudRepository(POSITIONS_SPEC, rw_engine=engine)
@@ -1363,21 +1408,29 @@ async def write_drafts(
                     await repo.bulk_insert_in(
                         conn,
                         owner_uid=owner_uid,
-                        values_list=[p for p, _r in pairs],
-                        change_reason=REASON,
+                        values_list=[
+                            {**p, "request": _marked(kind, p["request"], as_of)} for p, _r in pairs
+                        ],
+                        change_reason=_trade_reason(kind),
                     )
-                    values = [r for _p, r in pairs]
+                    values = [
+                        {**r, "request": _marked(kind, r["request"], as_of)} for _p, r in pairs
+                    ]
                 else:
-                    values = [d.values for d in items]
+                    values = [
+                        {**d.values, "request": _marked(kind, d.values["request"], as_of)}
+                        if "request" in d.values
+                        else d.values
+                        for d in items
+                    ]
                 ids = await repo.bulk_insert_in(
                     conn,
                     owner_uid=owner_uid,
                     values_list=values,
-                    # Commodity swaps roll with their market (roll-curve-dates
-                    # registers them by this reason).
-                    change_reason=(
-                        commodity_examples.ROLLING_REASON if kind == "commodity_swaps" else REASON
-                    ),
+                    # Commodity swaps roll with their market, the BOOK_ROLLING_TABLES
+                    # trades with the examples (roll-curve-dates registers them by
+                    # this reason).
+                    change_reason=_trade_reason(kind),
                 )
                 written[kind] += len(ids)
                 pos_values.extend(
@@ -1398,9 +1451,17 @@ async def write_drafts(
     return dict(written)
 
 
-async def ensure_snapshot(api: Api, as_of: date) -> str:
+async def ensure_snapshot(api: Api, as_of: date, *, rebuilt: bool = False) -> str:
+    """``Example · Books EOD <as_of>`` (idempotent by name).
+
+    After a rebuild an existing snapshot of that name may predate the market
+    objects the new trades use: a fresh one, ``... (rebuilt)``, is taken.
+    """
+
     name = f"{EX}Books EOD {as_of.isoformat()}"
     existing = await api.by_name("/v1/market-snapshots")
+    if rebuilt and name in existing:
+        name = f"{name} (rebuilt)"
     if name in existing:
         return str(existing[name]["id"])
     resp = await api.client.post(
@@ -1498,6 +1559,186 @@ async def verify(
 # ---------------------------------------------------------------------------
 
 
+# ---------------------------------------------------------------------------
+# Rebuilding books written by an older seed
+# ---------------------------------------------------------------------------
+
+# A position of a seeded book is current when its trade was created with the
+# reason the roll job registers for its kind (``_trade_reason``). A book that
+# holds a seeded position of a rolling kind whose trade was not (written by
+# 0.12.0 or earlier: dated commodity swaps, forwards and inflation swaps that
+# stop pricing as dates pass) is rebuilt.
+_STALE_SQL: Final[str] = """
+    SELECT p.book_id::text AS book_id, count(*) AS n
+    FROM app.positions AS p
+    JOIN app.entity_versions AS pv
+      ON pv.entity_type = 'positions' AND pv.entity_id = p.id
+     AND pv.change_type = 'create' AND pv.change_reason = :reason
+    WHERE p.owner_uid = :owner AND p.deleted_at IS NULL
+      AND p.book_id = ANY(CAST(:books AS uuid[]))
+      AND p.product_kind = ANY(CAST(:kinds AS text[]))
+      AND NOT EXISTS (
+        SELECT 1 FROM app.entity_versions AS tv
+        WHERE tv.entity_type = p.product_kind AND tv.entity_id = p.trade_id
+          AND tv.change_type = 'create'
+          AND tv.change_reason = CASE p.product_kind
+                WHEN 'commodity_swaps' THEN :commodity_reason ELSE :book_reason END
+      )
+    GROUP BY p.book_id
+"""
+
+# The seeded positions of the books being rebuilt and their trade rows: the
+# position created by this seed, the trade created by this seed (never an
+# example: their names start with ``Example · ``), and no other live
+# position anywhere holds it (a trade someone put in their own book stays).
+_SEEDED_POSITIONS_SQL: Final[str] = """
+    SELECT p.id::text AS id, p.product_kind AS kind, p.trade_id::text AS trade_id
+    FROM app.positions AS p
+    JOIN app.entity_versions AS pv
+      ON pv.entity_type = 'positions' AND pv.entity_id = p.id
+     AND pv.change_type = 'create' AND pv.change_reason = :reason
+    WHERE p.owner_uid = :owner AND p.deleted_at IS NULL
+      AND p.book_id = ANY(CAST(:books AS uuid[]))
+"""
+
+
+def _trade_rows_sql(table: str, *, has_request: bool) -> str:
+    # ``table`` comes from PRODUCT_KINDS (fixed identifiers). A portal save's
+    # record points at its priced row (``request.appId``); tables without a
+    # ``request`` column (commodity swaps) have no such pair.
+    priced = "t.request ->> 'appId'" if has_request else "NULL"
+    return f"""
+        SELECT t.id::text AS id, {priced} AS priced_id
+        FROM app.{table} AS t
+        JOIN app.entity_versions AS v
+          ON v.entity_type = :table AND v.entity_id = t.id
+         AND v.change_type = 'create' AND v.change_reason = ANY(CAST(:reasons AS text[]))
+        WHERE t.owner_uid = :owner AND t.deleted_at IS NULL
+          AND t.id = ANY(CAST(:ids AS uuid[]))
+          AND t.name NOT LIKE :example_prefix
+          AND NOT EXISTS (
+            SELECT 1 FROM app.positions AS o
+            WHERE o.trade_id = t.id AND o.deleted_at IS NULL
+              AND o.id <> ALL(CAST(:positions AS uuid[]))
+          )
+    """  # noqa: S608
+
+
+def _priced_rows_sql(table: str) -> str:
+    return f"""
+        SELECT t.id::text AS id
+        FROM app.{table} AS t
+        JOIN app.entity_versions AS v
+          ON v.entity_type = :table AND v.entity_id = t.id
+         AND v.change_type = 'create' AND v.change_reason = ANY(CAST(:reasons AS text[]))
+        WHERE t.owner_uid = :owner AND t.deleted_at IS NULL
+          AND t.id = ANY(CAST(:ids AS uuid[]))
+          AND t.name NOT LIKE :example_prefix
+    """  # noqa: S608
+
+
+_SEED_TRADE_REASONS: Final[tuple[str, ...]] = (
+    REASON,
+    BOOK_ROLLING_REASON,
+    commodity_examples.ROLLING_REASON,
+)
+
+
+async def stale_books(engine: AsyncEngine, owner_uid: str, book_ids: dict[str, str]) -> list[str]:
+    """Keys of the existing books written by an older seed (see :data:`_STALE_SQL`)."""
+
+    if not book_ids:
+        return []
+    async with engine.connect() as conn:
+        rows = await conn.execute(
+            text(_STALE_SQL),
+            {
+                "owner": owner_uid,
+                "reason": REASON,
+                "books": list(book_ids.values()),
+                "kinds": [*BOOK_ROLLING_TABLES, "commodity_swaps"],
+                "commodity_reason": commodity_examples.ROLLING_REASON,
+                "book_reason": BOOK_ROLLING_REASON,
+            },
+        )
+        stale = {str(r[0]) for r in rows}
+    return [key for key, bid in book_ids.items() if bid in stale]
+
+
+async def retire_seeded_positions(
+    engine: AsyncEngine, owner_uid: str, book_ids: list[str]
+) -> dict[str, int]:
+    """Soft-delete what this seed wrote into ``book_ids``: its positions and trades.
+
+    Only rows whose creation carries this seed's reasons, never an example
+    (``Example · ...``) and never a trade another live position holds. The
+    books stay (runs and P&L reports keep pointing at them); deleted rows stay
+    readable in their history. One transaction.
+    """
+
+    removed: Counter[str] = Counter()
+    async with engine.begin() as conn:
+        positions = [
+            dict(r)
+            for r in (
+                await conn.execute(
+                    text(_SEEDED_POSITIONS_SQL),
+                    {"owner": owner_uid, "reason": REASON, "books": book_ids},
+                )
+            )
+            .mappings()
+            .all()
+        ]
+        if not positions:
+            return {}
+        position_ids = [p["id"] for p in positions]
+        by_kind: dict[str, list[str]] = {}
+        for p in positions:
+            by_kind.setdefault(str(p["kind"]), []).append(str(p["trade_id"]))
+        common = {
+            "owner": owner_uid,
+            "reasons": list(_SEED_TRADE_REASONS),
+            "example_prefix": f"{EX}%",
+        }
+        for kind, trade_ids in sorted(by_kind.items()):
+            spec = PRODUCT_KINDS[kind][0]
+            rows = (
+                (
+                    await conn.execute(
+                        text(
+                            _trade_rows_sql(spec.table, has_request="request" in spec.jsonb_columns)
+                        ),
+                        {
+                            **common,
+                            "table": spec.table,
+                            "ids": trade_ids,
+                            "positions": position_ids,
+                        },
+                    )
+                )
+                .mappings()
+                .all()
+            )
+            ids = [str(r["id"]) for r in rows]
+            priced_ids = [str(r["priced_id"]) for r in rows if r["priced_id"]]
+            if priced_ids:
+                priced = await conn.execute(
+                    text(_priced_rows_sql(spec.table)),
+                    {**common, "table": spec.table, "ids": priced_ids},
+                )
+                ids.extend(str(r[0]) for r in priced)
+            repo = CrudRepository(spec, rw_engine=engine)
+            deleted = await repo.soft_delete_in(
+                conn, owner_uid=owner_uid, resource_ids=ids, change_reason=REBUILD_REASON
+            )
+            removed[kind] += len(deleted)
+        deleted_positions = await CrudRepository(POSITIONS_SPEC, rw_engine=engine).soft_delete_in(
+            conn, owner_uid=owner_uid, resource_ids=position_ids, change_reason=REBUILD_REASON
+        )
+        removed["positions"] = len(deleted_positions)
+    return dict(removed)
+
+
 def _plan(size: str) -> list[tuple[str, str, int]]:
     # The small plan first in both sizes: its trades get the same references
     # (``IRS-2024-000001``...) whichever size runs, so ``large`` after ``small``
@@ -1559,6 +1800,17 @@ async def run(args: argparse.Namespace) -> int:
             book_keys = list(dict.fromkeys(book for book, _maker, _n in plan))
             book_ids, created = await ensure_books(api, book_keys)
             owner_uid = await owner_of(engine, book_ids[book_keys[0]])
+            existing = {k: book_ids[k] for k in book_keys if k not in created}
+            rebuilt = await stale_books(engine, owner_uid, existing)
+            if rebuilt:
+                removed = await retire_seeded_positions(
+                    engine, owner_uid, [book_ids[k] for k in rebuilt]
+                )
+                print(
+                    "seed_demo_books: books written by an older seed, rebuilt: "
+                    f"{', '.join(BOOKS[k][1] for k in rebuilt)}; removed {removed}"
+                )
+                created.extend(rebuilt)
             factory = TradeFactory(market, args.seed)
             drafts: list[Draft] = []
             for book, maker, count in plan:
@@ -1577,9 +1829,13 @@ async def run(args: argparse.Namespace) -> int:
                 )
             print(f"seed_demo_books: as_of {market.as_of}, writing {len(drafts)} trades")
             write_started = time.monotonic()
-            written = await write_drafts(engine, owner_uid, book_ids, drafts) if drafts else {}
+            written = (
+                await write_drafts(engine, owner_uid, book_ids, drafts, market.as_of)
+                if drafts
+                else {}
+            )
             write_seconds = time.monotonic() - write_started
-            snapshot_id = await ensure_snapshot(api, market.as_of)
+            snapshot_id = await ensure_snapshot(api, market.as_of, rebuilt=bool(rebuilt))
             total = time.monotonic() - started
             print(
                 f"seed_demo_books: {sum(written.values())} trades {dict(written)} in "

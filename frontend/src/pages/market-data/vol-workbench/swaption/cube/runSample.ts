@@ -34,6 +34,8 @@ export interface CubeMarketInputs {
   swapIndexConventions: SwapIndexConventions;
   discountingCurveId: string;
   forwardingCurveId: string;
+  /** False while the curve set or the index registry is still loading. */
+  ready?: boolean;
 }
 
 export interface CubeSample {
@@ -51,6 +53,7 @@ export interface CubeSample {
 
 export function marketProblem(m: CubeMarketInputs): string | null {
   if (!m.curveSet) return 'Pick a curve set (step 2): forwards and the SABR fit read its curves.';
+  if (m.ready === false) return 'Loading the curve set and the indices.';
   if (!m.discountingCurveId || !m.forwardingCurveId) return 'The curve set needs a discounting and a forwarding curve.';
   if (!m.floatIndexId) return 'Pick the float index of the swap index.';
   return null;

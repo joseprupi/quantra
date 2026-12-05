@@ -20,7 +20,7 @@ import { fileURLToPath } from 'node:url'
 import { test, expect, type Page } from '@playwright/test'
 import { apiGet, apiPost, capturePricing } from '../lib/api'
 import { gotoReady, selectByTextContains } from '../lib/ui'
-import { uniq } from '../lib/stack'
+import { PORTAL_URL, uniq } from '../lib/stack'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
 /** The engine's synthetic NDX-like sheet + its discounting curve (as in 52). */
@@ -42,13 +42,26 @@ function cubeCsv(): string {
   return lines.join('\n')
 }
 
-async function curveDate(request: Parameters<typeof apiGet>[0]): Promise<string> {
+/** The seeded EUR set: its curves' date, its discounting curve and the curve it forwards Euribor 6M on. */
+async function eurSet(request: Parameters<typeof apiGet>[0]): Promise<{ asOf: string; discId: string; fwdId: string }> {
   const sets = (await apiGet(request, '/v1/curve-sets?limit=200')) as { items: Array<{ name: string; body: { curve_refs: Array<{ role: string; curve_id: string }> } }> }
   const set = sets.items.find((s) => s.name === CURVE_SET)
   test.skip(!set, `needs the seeded "${CURVE_SET}" (QUANTRA_SEED_EXAMPLES=1)`)
   const disc = set!.body.curve_refs.find((r) => r.role === 'discount')!
+  const fwd = set!.body.curve_refs.find((r) => r.role !== 'discount')!
   const curve = (await apiGet(request, `/v1/curves/${disc.curve_id}`)) as { reference_date: string }
-  return curve.reference_date
+  return { asOf: curve.reference_date, discId: disc.curve_id, fwdId: fwd.curve_id }
+}
+
+async function curveDate(request: Parameters<typeof apiGet>[0]): Promise<string> {
+  return (await eurSet(request)).asOf
+}
+
+/** Every query of every sample request forwards on `fwdId` and discounts on `discId`. */
+function expectCurves(samples: Array<{ request: any }>, discId: string, fwdId: string) {
+  const queries = samples.flatMap((s) => s.request.queries as Array<Record<string, unknown>>)
+  expect(queries.length).toBeGreaterThan(0)
+  for (const q of queries) expect({ d: q.discounting_curve_id, f: q.forwarding_curve_id }).toEqual({ d: discId, f: fwdId })
 }
 
 async function sampleVolsOnWire(page: Page, run: () => Promise<void>) {
@@ -63,9 +76,8 @@ async function sampleVolsOnWire(page: Page, run: () => Promise<void>) {
   return responses
 }
 
-test('swaption: paste cube → SABR → surface → validate → save → Validate from the list', async ({ page, request }) => {
-  test.setTimeout(240_000)
-  const asOf = await curveDate(request)
+async function sabrJourney(page: Page, request: Parameters<typeof apiGet>[0]) {
+  const { asOf, discId, fwdId } = await eurSet(request)
   const surfaceName = uniq('E2E one-wb SABR')
   const cubeName = uniq('E2E one-wb cube')
 
@@ -98,15 +110,21 @@ test('swaption: paste cube → SABR → surface → validate → save → Valida
   await expect(page.getByTestId('sw-float-index')).toHaveValue('EURIBOR_6M')
   await page.getByTestId('sw-method-sabr').check()
   await page.getByTestId('sw-surface-name').fill(surfaceName)
+  // Forwards come from the curve built on EURIBOR_6M, whatever other sets exist.
+  await expect(page.getByTestId('sw-forward-curve')).toHaveValue(fwdId)
+  await expect(page.getByTestId('sw-discount-curve')).toHaveValue(discId)
   const calibrate = page.waitForResponse((r) => r.url().endsWith('/v1/calibrate-swaption-vol'))
   const surfaceSamples = sampleVolsOnWire(page, async () => {
     await page.getByTestId('sw-run-fit').click()
-    expect((await calibrate).status()).toBe(200)
+    const cal = await calibrate
+    expect(cal.status()).toBe(200)
+    expect(cal.request().postDataJSON()).toMatchObject({ discounting_curve_id: discId, forwarding_curve_id: fwdId })
     await expect(page.getByTestId('sw-fit-summary')).toContainText('SabrCalibrate')
     // 3 Surface: read automatically after the fit (probe, then one smile per node).
     await expect(page.getByTestId('sw-slices')).toBeVisible({ timeout: 60_000 })
   })
   expect((await surfaceSamples).length).toBeGreaterThanOrEqual(2)
+  expectCurves(await surfaceSamples, discId, fwdId)
   await expect(page.getByTestId('sw-steps-fit')).toHaveAttribute('data-status', 'done')
   await expect(page.getByTestId('sw-surface-3d')).toHaveAttribute('data-regions', 'yes')
   await page.getByTestId('sw-surface-tenor').selectOption({ label: '10Y' })
@@ -122,6 +140,7 @@ test('swaption: paste cube → SABR → surface → validate → save → Valida
     await expect(page.getByTestId('sw-residuals')).toBeVisible({ timeout: 60_000 })
   })
   await expect(page.getByTestId('sw-residuals-n')).toHaveText('20')
+  expectCurves(validation, discId, fwdId)
   const nodeResults = validation.at(-1)!.response.results as Array<{ vols: number[] }>
   const plan = validation.at(-1)!.request.queries as Array<{ slice_expiry_index: number; slice_tenor_index: number }>
   const quotes = sheet.cube.vols
@@ -144,18 +163,47 @@ test('swaption: paste cube → SABR → surface → validate → save → Valida
   const uuid = decodeURIComponent(href.split('/').pop()!)
   const row = (await apiGet(request, `/v1/vol-surfaces/${uuid}`)) as { payload: { provenance: Record<string, unknown>; base: { shape: string } } }
   expect(row.payload.base.shape).toBe('SabrCalibrate')
-  expect(row.payload.provenance).toMatchObject({ method: 'SabrCalibrate', input_sheet_id: sheetId, input_sheet_name: cubeName, float_index_id: 'EURIBOR_6M', swap_index_id: 'EUR_SWAP_6M', saved_from: 'vol workbench' })
+  expect(row.payload.provenance).toMatchObject({ method: 'SabrCalibrate', input_sheet_id: sheetId, input_sheet_name: cubeName, float_index_id: 'EURIBOR_6M', swap_index_id: 'EUR_SWAP_6M', discounting_curve_id: discId, forwarding_curve_id: fwdId, saved_from: 'vol workbench' })
   expect(String(row.payload.provenance.engine_request_id)).toMatch(/\w{8}/)
 
   // From the list: Validate loads the cube from the provenance and runs again.
   await gotoReady(page, `/vol-surfaces/${uuid}`)
-  await page.getByTestId('vs-validate').click()
-  await expect(page).toHaveURL(/vol_surface=.*step=validate/)
-  await expect(page.getByTestId('sw-link-note')).toContainText(`against the cube it was fitted on, “${cubeName}”`)
-  await expect(page.getByTestId('sw-residuals-n')).toHaveText('20', { timeout: 60_000 })
+  const fromList = await sampleVolsOnWire(page, async () => {
+    await page.getByTestId('vs-validate').click()
+    await expect(page).toHaveURL(/vol_surface=.*step=validate/)
+    await expect(page.getByTestId('sw-link-note')).toContainText(`against the cube it was fitted on, “${cubeName}”`)
+    await expect(page.getByTestId('sw-residuals-n')).toHaveText('20', { timeout: 60_000 })
+  })
+  expectCurves(fromList, discId, fwdId)
   const again = Number(await page.getByTestId('sw-residuals').getAttribute('data-rmse')) * 100
   expect(again).toBeCloseTo(uiRmse, 9)
   await page.screenshot({ path: 'test-results/onewb-validate-from-list.png', fullPage: false })
+}
+
+test('swaption: paste cube → SABR → surface → validate → save → Validate from the list', async ({ page, request }) => {
+  test.setTimeout(240_000)
+  await sabrJourney(page, request)
+})
+
+test('swaption: the same journey with other EUR curve sets listed first (newest first) forwards on the same curve', async ({ page, request }) => {
+  test.setTimeout(240_000)
+  const { discId, fwdId } = await eurSet(request)
+  // A set with only the ESTR discount curve, and one that lists the Euribor
+  // 6M curve first: the forwards must not depend on which set the page
+  // happens to start on or on the order of the curves.
+  const created: string[] = []
+  const mk = async (name: string, refs: Array<{ curve_id: string; role: string }>) => {
+    const r = await apiPost(request, '/v1/curve-sets', { name, currency: 'EUR', body: { curve_refs: refs, credit_curve_ids: [], quote_ids: [] } })
+    expect(r.status, JSON.stringify(r.json)).toBe(201)
+    created.push(String((r.json as { id: string }).id))
+  }
+  try {
+    await mk(uniq('E2E fwd ESTR only'), [{ curve_id: discId, role: 'discount' }])
+    await mk(uniq('E2E fwd reversed'), [{ curve_id: fwdId, role: 'forward' }, { curve_id: discId, role: 'discount' }])
+    await sabrJourney(page, request)
+  } finally {
+    for (const id of created) await request.delete(`${PORTAL_URL}/v1/curve-sets/${id}`).catch(() => undefined)
+  }
 })
 
 test('swaption: a normal-vol smile cube used as the surface reads back its own quotes', async ({ page, request }) => {

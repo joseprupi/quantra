@@ -873,6 +873,57 @@ export function pickCurveSetForIndex(
   return sameCcy ?? curveSets[0];
 }
 
+/** A curve's role in the set (the set's ref role first, then the curve's own). */
+function roleInSet(curveSet: CurveSet | null, curve: Curve): string {
+  const ref = (curveSet?.curve_refs || []).find(r => r.curve_id === curve.id);
+  return String(ref?.role ?? curve.role ?? '');
+}
+
+const FORWARD_ROLES = new Set(['forward', 'forwarding', 'projection']);
+
+/**
+ * The discounting curve of a set: the curve the set marks as discount, else a
+ * curve whose own role is discount, else the first curve ('' when none).
+ */
+export function pickDiscountingCurve(curveSet: CurveSet | null, curves: Curve[]): string {
+  if (!curveSet || curves.length === 0) return '';
+  const byRef = curves.find(c => roleInSet(curveSet, c) === 'discount');
+  if (byRef) return byRef.id;
+  const byOwn = curves.find(c => c.role === 'discount');
+  return (byOwn ?? curves[0]).id;
+}
+
+export interface ForwardingCurvePick {
+  /** Curve id ('' when the set has no curve). */
+  id: string;
+  /** True when the curve is built on the float index. */
+  onIndex: boolean;
+}
+
+/**
+ * The forwarding curve of a set for a float index, chosen by content (never
+ * by list order across sets): a curve built on the float index (one the set
+ * does not mark as discount first); without one, a curve the set marks as
+ * forward, else any curve other than the discounting one, else the
+ * discounting curve. `onIndex` says whether the pick is built on the index.
+ */
+export function pickForwardingCurve(
+  curveSet: CurveSet | null,
+  curves: Curve[],
+  floatIndexId: string,
+  discountingCurveId: string,
+): ForwardingCurvePick {
+  if (!curveSet || curves.length === 0) return { id: '', onIndex: false };
+  const onIndex = curvesForwardingIndex(curves, floatIndexId);
+  if (onIndex.length > 0) {
+    const best = onIndex.find(c => roleInSet(curveSet, c) !== 'discount' && c.id !== discountingCurveId) ?? onIndex[0];
+    return { id: best.id, onIndex: true };
+  }
+  const forward = curves.find(c => FORWARD_ROLES.has(roleInSet(curveSet, c)) && c.id !== discountingCurveId);
+  const other = curves.find(c => c.id !== discountingCurveId && roleInSet(curveSet, c) !== 'discount');
+  return { id: (forward ?? other)?.id ?? discountingCurveId, onIndex: false };
+}
+
 /**
  * Plain words when the selected curve set has no curve forwarding the float
  * index (null when it has one): which curve is missing and which set has it.
