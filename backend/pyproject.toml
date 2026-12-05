@@ -28,7 +28,7 @@ quantra-md-ingester = { workspace = true }
 dev = [
     "ruff>=0.6.9",
     "mypy>=1.11.2",
-    "pytest>=8.3.0",
+    "pytest>=9.2.0",
     "pytest-asyncio>=0.24.0",
     "pytest-cov>=5.0.0",
     # Type stubs for the engine client.
