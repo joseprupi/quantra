@@ -226,7 +226,7 @@ def _n(x: float) -> float:
     return 0.5 * math.erfc(-x / math.sqrt(2.0))
 
 
-def _bs(call: bool, s: float, k: float, t: float, r: float, vol: float) -> float:
+def _bs(call: bool, s: float, k: float, t: float, r: float, *, vol: float) -> float:
     df = math.exp(-r * t)
     f = s / df
     sd = vol * math.sqrt(t)
@@ -267,7 +267,7 @@ def test_dax_sheet_reprices_the_published_vols() -> None:
             mid = 0.5 * (q[f"{side}_bid"] + q[f"{side}_ask"])
             if q[f"{side}_bid"] > 0:
                 assert math.isclose(
-                    mid, _bs(side == "call", 4468.17, q["strike"], t, r, vol), rel_tol=1e-12
+                    mid, _bs(side == "call", 4468.17, q["strike"], t, r, vol=vol), rel_tol=1e-12
                 )
         # Put-call parity on the mids with q = 0: C - P = S - K e^-rT.
         if q["call_bid"] > 0 and q["put_bid"] > 0:

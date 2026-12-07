@@ -610,6 +610,7 @@ def _summarize_validation(result: dict[str, Any]) -> dict[str, Any]:
     responses=_ERR_RESPONSES,
 )
 async def calibrate_implied_forwards(
+    *,
     payload: CalibrateForwardsRequest,
     http_request: Request,
     ctx: AuthContext = Depends(get_auth_context),
@@ -697,6 +698,7 @@ _RETURNED_SPECS: Final[tuple[tuple[str, str], ...]] = (
     responses=_ERR_RESPONSES,
 )
 async def calibrate_vol_surface(
+    *,
     payload: CalibrateSurfaceRequest,
     http_request: Request,
     ctx: AuthContext = Depends(get_auth_context),
@@ -862,6 +864,7 @@ async def _surface_spec(
     responses=_ERR_RESPONSES,
 )
 async def validate_vol_surface(
+    *,
     payload: ValidateSurfaceRequest,
     http_request: Request,
     ctx: AuthContext = Depends(get_auth_context),

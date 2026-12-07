@@ -474,6 +474,7 @@ def _add_valuations_route(kind: str, path: str) -> None:
         name=f"list_{kind}_valuations",
     )
     async def _list(
+        *,
         trade_id: UUID,
         ctx: AuthContext = Depends(get_auth_context),
         ro: AsyncEngine = Depends(get_app_ro_engine),

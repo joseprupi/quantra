@@ -73,6 +73,7 @@ _COLUMNS: tuple[str, ...] = (
     ),
 )
 async def search_trades(
+    *,
     ctx: AuthContext = Depends(get_auth_context),
     ro: AsyncEngine = Depends(get_app_ro_engine),
     q: str | None = Query(default=None, max_length=200, description="Substring search."),

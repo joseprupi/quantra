@@ -152,6 +152,7 @@ def _rw_engine(request: Request) -> AsyncEngine | None:
     responses=_BUILD_ERRORS,
 )
 async def build_commodity_curve(
+    *,
     payload: CommodityCurveBuildRequest,
     http_request: Request,
     ctx: AuthContext = Depends(get_auth_context),
@@ -185,8 +186,12 @@ async def build_commodity_curve(
     )
     try:
         if payload.commodity_spot_price_id is not None or payload.commodity_spot_price is not None:
-            return await _build_spot(payload, trace, ctx, ro_engine, md_client, engine_client)
-        return await _build_curve(payload, trace, ctx, ro_engine, md_client, engine_client)
+            return await _build_spot(
+                payload, trace, ctx, ro_engine, md_client, engine_client=engine_client
+            )
+        return await _build_curve(
+            payload, trace, ctx, ro_engine, md_client, engine_client=engine_client
+        )
     except HTTPException as exc:
         record_error_stage(trace, exc)
         raise
@@ -201,6 +206,7 @@ async def _build_curve(
     ctx: AuthContext,
     ro_engine: AsyncEngine,
     md_client: MdClient,
+    *,
     engine_client: EngineClient,
 ) -> CommodityCurveBuildResponse:
     started = time.monotonic()
@@ -303,6 +309,7 @@ async def _build_spot(
     ctx: AuthContext,
     ro_engine: AsyncEngine,
     md_client: MdClient,
+    *,
     engine_client: EngineClient,
 ) -> CommodityCurveBuildResponse:
     started = time.monotonic()
@@ -411,6 +418,7 @@ async def _build_spot(
     responses=_PRICE_ERRORS,
 )
 async def price_commodity_swap(
+    *,
     payload: CommoditySwapPriceRequest,
     http_request: Request,
     ctx: AuthContext = Depends(get_auth_context),

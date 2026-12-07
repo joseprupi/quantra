@@ -371,7 +371,7 @@ async def test_reingest_preserves_user_edited_description(
     await ingest_quotes(engine=md_rw_engine, as_of=as_of, sources={"fred"}, fetcher=_fetcher)
 
     async with md_rw_engine.begin() as conn:
-        description = (
+        description: str | None = (
             await conn.execute(
                 text("SELECT description FROM canonical_ids WHERE canonical_id = :cid"),
                 {"cid": "USD.RATES.UST.DGS.10Y.YIELD"},
@@ -435,7 +435,7 @@ async def test_ingest_stores_honest_units_for_level_series(
         assert quote.value == pytest.approx(16.7)
         assert quote.units == "level"
 
-        canon_units = (
+        canon_units: str = (
             await conn.execute(
                 text("SELECT units FROM canonical_ids WHERE canonical_id = :cid"),
                 {"cid": "USD.VOL.EQ.VIXCLS.1D.LEVEL"},

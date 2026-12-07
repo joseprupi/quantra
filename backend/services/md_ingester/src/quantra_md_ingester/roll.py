@@ -427,7 +427,7 @@ async def _roll_example_table(
                 "WHERE t.id = CAST(:id AS uuid) "
                 "RETURNING to_jsonb(t.*) - 'owner_uid' AS snapshot"
             )
-            snapshot = (await conn.execute(text(update_sql), params)).scalar_one()
+            snapshot: Any = (await conn.execute(text(update_sql), params)).scalar_one()
             await _append_version(
                 conn,
                 table=table,
@@ -547,7 +547,7 @@ async def roll_commodity_examples(
                 continue
             fresh = commodity_examples.rolled_curve(target)["contract"]
             contract = {**(row["contract"] or {}), "months": fresh["months"], "fixings": []}
-            snapshot = (
+            snapshot: Any = (
                 await conn.execute(
                     text(
                         "UPDATE commodity_curves AS t SET as_of_date = :d, "

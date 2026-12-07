@@ -685,7 +685,7 @@ async def build_snapshot(
         new_values: dict[str, float] = {row.canonical_id: float(row.value) for row in new_rows}
         quotes_changed = _diff_count(prior_values, new_values)
 
-        new_etag = (
+        new_etag: str = (
             await conn.execute(
                 text("SELECT version_etag FROM snapshots WHERE id = :id"),
                 {"id": snapshot_id},

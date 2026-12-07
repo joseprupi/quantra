@@ -93,6 +93,7 @@ def _respond(response: Response, row: dict[str, Any]) -> MarketSnapshotResponse:
     ),
 )
 async def create_market_snapshot(
+    *,
     payload: MarketSnapshotCreate,
     response: Response,
     ctx: AuthContext = Depends(get_auth_context),
@@ -134,6 +135,7 @@ async def create_market_snapshot(
     ),
 )
 async def list_market_snapshots(
+    *,
     ctx: AuthContext = Depends(get_auth_context),
     ro: AsyncEngine = Depends(get_app_ro_engine),
     limit: int = Query(default=50, ge=1, le=200),
@@ -266,6 +268,7 @@ async def market_snapshot_coverage(
     summary="Rename a market snapshot or change its note (nothing else changes)",
 )
 async def patch_market_snapshot(
+    *,
     snapshot_id: UUID,
     payload: MarketSnapshotUpdate,
     response: Response,
@@ -295,6 +298,7 @@ async def patch_market_snapshot(
     summary="Re-resolve the snapshot's quotes at the same as_of (items unchanged)",
 )
 async def refreeze_market_snapshot(
+    *,
     snapshot_id: UUID,
     response: Response,
     payload: RefreezeRequest | None = None,
@@ -327,6 +331,7 @@ async def refreeze_market_snapshot(
     summary="List the pinned objects of a snapshot (kind, id, version, name)",
 )
 async def list_market_snapshot_items(
+    *,
     snapshot_id: UUID,
     ctx: AuthContext = Depends(get_auth_context),
     ro: AsyncEngine = Depends(get_app_ro_engine),
@@ -349,6 +354,7 @@ async def list_market_snapshot_items(
     summary="List the frozen quote values of a snapshot",
 )
 async def list_market_snapshot_quotes(
+    *,
     snapshot_id: UUID,
     ctx: AuthContext = Depends(get_auth_context),
     ro: AsyncEngine = Depends(get_app_ro_engine),
@@ -374,6 +380,7 @@ async def list_market_snapshot_quotes(
     summary="Soft-delete a market snapshot (pricing history keeps its id)",
 )
 async def delete_market_snapshot(
+    *,
     snapshot_id: UUID,
     ctx: AuthContext = Depends(get_auth_context),
     rw: AsyncEngine = Depends(get_app_rw_engine),
@@ -399,6 +406,7 @@ async def delete_market_snapshot(
     summary="Restore a soft-deleted market snapshot",
 )
 async def restore_market_snapshot(
+    *,
     snapshot_id: UUID,
     response: Response,
     ctx: AuthContext = Depends(get_auth_context),

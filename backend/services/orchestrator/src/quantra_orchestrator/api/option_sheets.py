@@ -801,6 +801,7 @@ _CHANGE_REASON = Header(
 
 @router.get("", response_model=OptionSheetPage, summary="List option sheets (summaries)")
 async def list_sheets(
+    *,
     ctx: AuthContext = Depends(get_auth_context),
     ro: AsyncEngine = Depends(get_app_ro_engine),
     kind: Annotated[str | None, Query(description="Filter by kind")] = None,
@@ -888,6 +889,7 @@ async def create_sheet(
     summary="Generate and save a synthetic option sheet priced on a curve",
 )
 async def generate_sheet(
+    *,
     payload: OptionSheetGenerate,
     ctx: AuthContext = Depends(get_auth_context),
     rw: AsyncEngine = Depends(get_app_rw_engine),
@@ -1161,6 +1163,7 @@ async def download_sheet(
     summary="Rename / annotate an option sheet (name, provenance.note, filter, curve refs)",
 )
 async def patch_sheet(
+    *,
     sheet_id: UUID,
     payload: OptionSheetUpdate,
     ctx: AuthContext = Depends(get_auth_context),

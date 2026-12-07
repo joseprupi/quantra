@@ -1504,6 +1504,7 @@ async def verify(
     owner_uid: str,
     book_ids: list[str],
     as_of: date,
+    *,
     snapshot_id: str,
     per_product: int,
     concurrency: int,
@@ -1848,9 +1849,9 @@ async def run(args: argparse.Namespace) -> int:
                     owner_uid,
                     [book_ids[k] for k in book_keys],
                     market.as_of,
-                    snapshot_id,
-                    args.verify,
-                    args.concurrency,
+                    snapshot_id=snapshot_id,
+                    per_product=args.verify,
+                    concurrency=args.concurrency,
                 )
                 failed = {k: v for k, v in report.items() if v["priced"] != v["of"]}
                 for kind, item in report.items():

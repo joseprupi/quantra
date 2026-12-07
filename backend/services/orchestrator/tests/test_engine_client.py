@@ -846,7 +846,7 @@ def test_build_engine_client_defaults_to_stub_unwrapped() -> None:
     assert not isinstance(client, RetryingEngineClient)
 
 
-def test_build_engine_client_with_target_returns_retry_wrapped_grpc() -> None:
+async def test_build_engine_client_with_target_returns_retry_wrapped_grpc() -> None:
     """Target set → :class:`GrpcEngineClient` wrapped in retry decorator."""
 
     settings = OrchestratorSettings(
@@ -860,9 +860,10 @@ def test_build_engine_client_with_target_returns_retry_wrapped_grpc() -> None:
     info = describe_engine_client(client, settings)
     assert info.backend == "GrpcEngineClient"
     assert info.retry_enabled is True
+    await client.close()
 
 
-def test_build_engine_client_retry_disabled_via_settings_for_grpc() -> None:
+async def test_build_engine_client_retry_disabled_via_settings_for_grpc() -> None:
     """Tri-state ``engine_retry_enabled=False`` overrides the gRPC default."""
 
     settings = OrchestratorSettings(
@@ -875,6 +876,7 @@ def test_build_engine_client_retry_disabled_via_settings_for_grpc() -> None:
     client = build_engine_client(settings)
     assert isinstance(client, GrpcEngineClient)
     assert not isinstance(client, RetryingEngineClient)
+    await client.close()
 
 
 def test_build_engine_client_retry_enabled_via_settings_for_stub() -> None:
@@ -890,7 +892,7 @@ def test_build_engine_client_retry_enabled_via_settings_for_stub() -> None:
     assert isinstance(client, RetryingEngineClient)
 
 
-def test_build_engine_client_zero_retries_disables_decorator() -> None:
+async def test_build_engine_client_zero_retries_disables_decorator() -> None:
     """A 0-budget retry config is just a stub even if grpc target is set."""
 
     settings = OrchestratorSettings(
@@ -903,6 +905,7 @@ def test_build_engine_client_zero_retries_disables_decorator() -> None:
     client = build_engine_client(settings)
     assert isinstance(client, GrpcEngineClient)
     assert not isinstance(client, RetryingEngineClient)
+    await client.close()
 
 
 # --- gRPC backend (channel + interceptor wiring) ----------------------------

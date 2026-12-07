@@ -184,6 +184,7 @@ _COMMON_RESPONSES: dict[int | str, dict[str, Any]] = {
     },
 )
 async def price_equity_option(
+    *,
     payload: EquityOptionPriceRequest,
     http_request: Request,
     ctx: AuthContext = Depends(get_auth_context),
@@ -337,9 +338,9 @@ async def price_equity_option(
                 engine_started,
                 assembled_request,
                 ctx,
-                payload,
-                assembled,
-                started_ms,
+                payload=payload,
+                assembled=assembled,
+                started_ms=started_ms,
             ) from exc
 
         # success path: record the engine_request stage (exact wire bytes
@@ -482,6 +483,7 @@ def _on_engine_failure(
     engine_started: float,
     assembled_request: AssembledEquityOptionRequest,
     ctx: AuthContext,
+    *,
     payload: EquityOptionPriceRequest,
     assembled: AssemblerOutput,
     started_ms: float,

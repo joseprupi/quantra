@@ -1026,6 +1026,7 @@ def _summarize_sample_response(
     responses=_ENGINE_ERR_RESPONSES,
 )
 async def sample_vol_surfaces(
+    *,
     payload: VolSampleRequest,
     http_request: Request,
     ctx: AuthContext = Depends(get_auth_context),

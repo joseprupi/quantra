@@ -319,6 +319,7 @@ async def _list_positions(
     summary="Create a book",
 )
 async def create_book(
+    *,
     payload: BookCreate,
     response: Response,
     ctx: AuthContext = Depends(get_auth_context),
@@ -380,6 +381,7 @@ def _tree(rows: list[dict[str, Any]], positions: dict[str, int]) -> list[BookRes
     ),
 )
 async def list_books(
+    *,
     ctx: AuthContext = Depends(get_auth_context),
     ro: AsyncEngine = Depends(get_app_ro_engine),
     tree: bool = Query(default=False, description="Nest books under their parent."),
@@ -448,6 +450,7 @@ async def read_book(
     summary="Update a book (name, parent, currency, description)",
 )
 async def patch_book(
+    *,
     book_id: UUID,
     payload: BookUpdate,
     response: Response,
@@ -487,6 +490,7 @@ async def patch_book(
     ),
 )
 async def delete_book(
+    *,
     book_id: UUID,
     ctx: AuthContext = Depends(get_auth_context),
     rw: AsyncEngine = Depends(get_app_rw_engine),
@@ -554,6 +558,7 @@ async def delete_book(
     summary="Restore a soft-deleted book (its positions and sub-books stay deleted)",
 )
 async def restore_book(
+    *,
     book_id: UUID,
     response: Response,
     ctx: AuthContext = Depends(get_auth_context),
@@ -621,6 +626,7 @@ _SUMMARY_OUT: tuple[str, ...] = (
     ),
 )
 async def list_book_positions(
+    *,
     book_id: UUID,
     ctx: AuthContext = Depends(get_auth_context),
     ro: AsyncEngine = Depends(get_app_ro_engine),
@@ -770,6 +776,7 @@ async def _missing_trades(
     ),
 )
 async def add_book_positions(
+    *,
     book_id: UUID,
     payload: PositionsAdd,
     ctx: AuthContext = Depends(get_auth_context),
@@ -843,6 +850,7 @@ async def add_book_positions(
     summary="Remove positions from a book (soft delete, all in one transaction)",
 )
 async def remove_book_positions(
+    *,
     book_id: UUID,
     payload: PositionsRemove,
     ctx: AuthContext = Depends(get_auth_context),
@@ -917,6 +925,7 @@ async def read_position(
     summary="Update a position (quantity, external id, note)",
 )
 async def patch_position(
+    *,
     position_id: UUID,
     payload: PositionUpdate,
     response: Response,
@@ -947,6 +956,7 @@ async def patch_position(
     summary="Remove a position (soft delete; idempotent)",
 )
 async def delete_position(
+    *,
     position_id: UUID,
     ctx: AuthContext = Depends(get_auth_context),
     rw: AsyncEngine = Depends(get_app_rw_engine),
@@ -972,6 +982,7 @@ async def delete_position(
     summary="Restore a removed position",
 )
 async def restore_position(
+    *,
     position_id: UUID,
     response: Response,
     ctx: AuthContext = Depends(get_auth_context),

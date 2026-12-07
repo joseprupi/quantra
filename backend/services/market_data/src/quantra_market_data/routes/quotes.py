@@ -41,6 +41,7 @@ async def _fetch_quote_range(
     start: datetime,
     end: datetime,
     limit: int,
+    *,
     max_points: int | None,
 ) -> list[QuotePointResponse]:
     async with engine.begin() as conn:
@@ -64,6 +65,7 @@ async def _fetch_quote_range(
 
 @router.get("/series/{canonical_id}", response_model=list[QuotePointResponse], tags=["internal"])
 async def get_series_range(
+    *,
     canonical_id: str,
     engine: AsyncEngine = Depends(get_md_engine),
     start: datetime = Query(...),
@@ -72,7 +74,7 @@ async def get_series_range(
     max_points: int | None = Query(default=None, ge=1, le=5000),
 ) -> list[QuotePointResponse]:
     return await _fetch_quote_range(
-        engine, canonical_id, as_utc(start), as_utc(end), limit, max_points
+        engine, canonical_id, as_utc(start), as_utc(end), limit, max_points=max_points
     )
 
 

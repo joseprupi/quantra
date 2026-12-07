@@ -236,6 +236,7 @@ async def relink_rolled_sheets(
     curves: dict[str, str],
     sheets: list[dict[str, Any]],
     usd_curve: str,
+    *,
     usd_reference_date: str,
 ) -> None:
     """Point synthetic sheets still linked to the daily curve at a curve of their date."""
@@ -293,7 +294,9 @@ async def seed(client: httpx.AsyncClient) -> Report:
         usd.raise_for_status()
         usd_reference_date = str(usd.json()["reference_date"])
         await upgrade_dated_curves(client, report, usd_curve)
-        await relink_rolled_sheets(client, report, curves, sheets, usd_curve, usd_reference_date)
+        await relink_rolled_sheets(
+            client, report, curves, sheets, usd_curve, usd_reference_date=usd_reference_date
+        )
     for sheet_id in synthetic_ids():
         entry = find_entry(sheet_id)
         name = str(entry["name"]) if entry else sheet_id

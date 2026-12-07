@@ -389,6 +389,7 @@ async def sensitivity_preview(
     ),
 )
 async def value_book(
+    *,
     book_id: UUID,
     payload: BookValueRequest | None = None,
     ctx: AuthContext = Depends(get_auth_context),
@@ -414,6 +415,7 @@ async def value_book(
     summary="List runs (newest first)",
 )
 async def list_runs(
+    *,
     ctx: AuthContext = Depends(get_auth_context),
     ro: AsyncEngine = Depends(get_app_ro_engine),
     book_id: UUID | None = Query(default=None),
@@ -535,6 +537,7 @@ def _cause_groups(
     ),
 )
 async def run_results(
+    *,
     run_id: str,
     ctx: AuthContext = Depends(get_auth_context),
     ro: AsyncEngine = Depends(get_app_ro_engine),

@@ -156,6 +156,7 @@ class TreasuryAdapter:
         seen_keys: set[tuple[str, date]],
         page_specs: Sequence[TreasurySeriesSpec],
         rows: list[tuple[date, dict[str, str]]],
+        *,
         start_date: date,
         end_date: date,
         value_mode: str,

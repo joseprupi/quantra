@@ -153,6 +153,7 @@ _log = structlog.get_logger(__name__)
     },
 )
 async def price_swaption(
+    *,
     payload: SwaptionPriceRequest,
     http_request: Request,
     ctx: AuthContext = Depends(get_auth_context),
@@ -298,9 +299,9 @@ async def price_swaption(
                 engine_started,
                 assembled_request,
                 ctx,
-                payload,
-                assembled,
-                started_ms,
+                payload=payload,
+                assembled=assembled,
+                started_ms=started_ms,
             ) from exc
 
         # success path: record the engine_request stage (exact wire bytes
@@ -461,6 +462,7 @@ def _on_engine_failure(
     engine_started: float,
     assembled_request: AssembledSwaptionRequest,
     ctx: AuthContext,
+    *,
     payload: SwaptionPriceRequest,
     assembled: AssemblerOutput,
     started_ms: float,

@@ -290,6 +290,7 @@ def build_crud_router(  # noqa: PLR0915 -- one closure per route
         summary=f"Create a {spec.entity}",
     )
     async def _create(
+        *,
         payload: create_cls,  # type: ignore[valid-type]
         response: Response,
         request: Request,
@@ -356,6 +357,7 @@ def build_crud_router(  # noqa: PLR0915 -- one closure per route
         summary=f"Partial update of a {spec.entity}",
     )
     async def _patch(
+        *,
         resource_id: UUID,
         payload: update_cls,  # type: ignore[valid-type]
         response: Response,
@@ -405,6 +407,7 @@ def build_crud_router(  # noqa: PLR0915 -- one closure per route
         ),
     )
     async def _delete(
+        *,
         resource_id: UUID,
         ctx: AuthContext = Depends(get_auth_context),
         rw_engine: AsyncEngine = Depends(get_app_rw_engine),
@@ -446,6 +449,7 @@ def build_crud_router(  # noqa: PLR0915 -- one closure per route
         summary=f"Restore a soft-deleted {spec.entity}",
     )
     async def _restore(
+        *,
         resource_id: UUID,
         response: Response,
         ctx: AuthContext = Depends(get_auth_context),
@@ -575,6 +579,7 @@ def _register_list(
         description=list_description,
     )
     async def _list(
+        *,
         ctx: AuthContext = Depends(get_auth_context),
         ro_engine: AsyncEngine = Depends(get_app_ro_engine),
         limit: int = Query(default=DEFAULT_LIMIT, ge=1, le=MAX_LIMIT),
@@ -702,6 +707,7 @@ def _register_trade_list(
         description=_TRADE_LIST_DESCRIPTION,
     )
     async def _list(
+        *,
         ctx: AuthContext = Depends(get_auth_context),
         ro_engine: AsyncEngine = Depends(get_app_ro_engine),
         limit: int = Query(default=DEFAULT_LIMIT, ge=1, le=MAX_LIMIT),

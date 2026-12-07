@@ -101,6 +101,7 @@ def _get_app_rw_engine_optional(request: Request) -> AsyncEngine | None:
     },
 )
 async def price_fx_forward(
+    *,
     payload: FxForwardPriceRequest,
     http_request: Request,
     ctx: AuthContext = Depends(get_auth_context),

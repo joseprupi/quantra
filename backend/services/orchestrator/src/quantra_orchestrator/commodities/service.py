@@ -871,7 +871,7 @@ async def resolve_swap_market(
         spot_id: str | None = None
         if isinstance(leg.price, FuturesPrice):
             loaded = await _leg_curve(
-                leg.price, label, curve_by_contract, loaded_curves, ro_engine, owner_uid
+                leg.price, label, curve_by_contract, loaded_curves, ro_engine, owner_uid=owner_uid
             )
             contract_id = loaded.body.contract.id
             check_as_of("Commodity curve", loaded.body.name, loaded.body.as_of_date, as_of)
@@ -884,7 +884,7 @@ async def resolve_swap_market(
             )
         elif isinstance(leg.price, SpotPrice):
             spot = await _leg_spot(
-                leg.price, label, spot_by_name, loaded_spots, ro_engine, owner_uid
+                leg.price, label, spot_by_name, loaded_spots, ro_engine, owner_uid=owner_uid
             )
             spot_id = spot.body.name
             check_as_of("Commodity spot price", spot.body.name, spot.body.as_of_date, as_of)
@@ -955,6 +955,7 @@ async def _leg_curve(
     inline: Mapping[str, CommodityCurveBody],
     loaded: dict[str, LoadedCurve],
     ro_engine: AsyncEngine,
+    *,
     owner_uid: str,
 ) -> LoadedCurve:
     if price.commodity_curve_id is not None:
@@ -983,6 +984,7 @@ async def _leg_spot(
     inline: Mapping[str, SpotPriceBody],
     loaded: dict[str, LoadedSpot],
     ro_engine: AsyncEngine,
+    *,
     owner_uid: str,
 ) -> LoadedSpot:
     if price.spot_price_id is not None:

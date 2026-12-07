@@ -285,13 +285,13 @@ async def test_scheduler_driven_pipeline_propagates_vendor_failure(
 
         # No quote_points rows for this namespace — no corruption.
         async with md_rw_smoke_engine.begin() as conn:
-            quote_rows = (
+            quote_rows: int = (
                 await conn.execute(
                     text("SELECT COUNT(*) FROM md.quote_points WHERE canonical_id = :cid"),
                     {"cid": cid},
                 )
             ).scalar_one()
-            snapshot_rows = (
+            snapshot_rows: int = (
                 await conn.execute(
                     text("SELECT COUNT(*) FROM md.snapshots WHERE name = :name"),
                     {"name": snapshot_name},

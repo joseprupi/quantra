@@ -343,7 +343,7 @@ def _ncdf(x: float) -> float:
     return 0.5 * math.erfc(-x / math.sqrt(2.0))
 
 
-def bs(call: bool, s: float, k: float, t: float, r: float, q: float, vol: float) -> float:
+def bs(call: bool, s: float, k: float, t: float, r: float, *, q: float, vol: float) -> float:
     fwd = s * math.exp((r - q) * t)
     df = math.exp(-r * t)
     sd = vol * math.sqrt(t)
@@ -360,15 +360,16 @@ def implied_vol(
     s: float,
     k: float,
     t: float,
+    *,
     r: float,
     q: float,
 ) -> float | None:
     lo, hi = 1e-4, 4.0
-    if not bs(call, s, k, t, r, q, lo) < price < bs(call, s, k, t, r, q, hi):
+    if not bs(call, s, k, t, r, q=q, vol=lo) < price < bs(call, s, k, t, r, q=q, vol=hi):
         return None
     for _ in range(80):
         mid = 0.5 * (lo + hi)
-        if bs(call, s, k, t, r, q, mid) < price:
+        if bs(call, s, k, t, r, q=q, vol=mid) < price:
             lo = mid
         else:
             hi = mid
@@ -528,7 +529,7 @@ def build_lines(prof: Profile, model: Model, rates: Rates) -> list[Line]:
             lm = math.log(k / fwd)
             otm_call = k >= fwd
             px = model.price(otm_call, k, e)
-            vol = implied_vol(px, otm_call, prof.spot, k, t, r, q)
+            vol = implied_vol(px, otm_call, prof.spot, k, t, r=r, q=q)
             if vol is None:
                 continue  # model price below what Black can represent: not listed
             call = px if otm_call else px + disc - k * dk
@@ -568,7 +569,7 @@ def quote_lines(
         for side in ln.sides:
             itm = (side == "call") != (ln.lm >= 0)
             b = b_atm if itm and abs(ln.lm) > ATM_BAND else b_otm
-            mid = bs(side == "call", prof.spot, ln.strike, ln.t, ln.r, rates.q, ln.vol)
+            mid = bs(side == "call", prof.spot, ln.strike, ln.t, ln.r, q=rates.q, vol=ln.vol)
             if rng.random() < (b["p_unquoted"] or 0.0):
                 continue
             bid, ask = obs.quote(mid, b, rng)
@@ -604,7 +605,7 @@ def inject_defects(
     stale = rng.sample(cand, min(6, len(cand)))
     for ln in stale:
         for side in ln.sides:
-            mid = bs(side == "call", prof.spot * 0.98, ln.strike, ln.t, ln.r, rates.q, ln.vol)
+            mid = bs(side == "call", prof.spot * 0.98, ln.strike, ln.t, ln.r, q=rates.q, vol=ln.vol)
             bid, ask = obs.quote(mid, obs.bucket(ln.lm, (ln.expiry - as_of).days), rng)
             ln.quote[f"{side}_bid"], ln.quote[f"{side}_ask"] = bid, ask
     # 3. Crossed quotes: 20 sides (outside the bad / stale lines) with bid > ask.

@@ -377,6 +377,7 @@ async def list_underlyings(
     summary="Build an OptionQuoteSheet from the option-quote table",
 )
 async def get_sheet(
+    *,
     response: Response,
     underlying: Annotated[str, Query(min_length=1, description="e.g. ``^SPX``")],
     quote_date: Annotated[date, Query(description="YYYY-MM-DD")],

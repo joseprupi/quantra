@@ -519,6 +519,7 @@ async def create_market_data_series(
     responses=error_responses(401, 503),
 )
 async def list_market_data_series(
+    *,
     ctx: Annotated[AuthContext, Depends(get_auth_context)],
     engine: Annotated[AsyncEngine, Depends(get_md_read_engine)],
     limit: Annotated[int, Query(ge=1, le=MAX_LIMIT)] = DEFAULT_LIMIT,
@@ -581,6 +582,7 @@ async def read_market_data_series(
     responses=error_responses(401, 404, 409, 422, 503),
 )
 async def patch_market_data_series(
+    *,
     canonical_id: str,
     body: SeriesPatchRequest,
     request: Request,
@@ -625,6 +627,7 @@ async def patch_market_data_series(
     responses=error_responses(401, 404, 409, 503),
 )
 async def delete_market_data_series(
+    *,
     canonical_id: str,
     request: Request,
     ctx: Annotated[AuthContext, Depends(get_auth_context)],
@@ -811,6 +814,7 @@ _DELETE_POINT_SQL = text(
     summary="Delete one value of a series",
 )
 async def delete_market_data_point(
+    *,
     canonical_id: str,
     as_of: date,
     request: Request,

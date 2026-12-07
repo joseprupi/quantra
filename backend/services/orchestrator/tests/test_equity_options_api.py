@@ -140,6 +140,7 @@ def _fb_response_bytes(
     gamma: float = 0.04,
     vega: float = 12.5,
     theta: float = -8.0,
+    *,
     rho: float = 4.5,
     implied_volatility: float = 0.20,
     used_spot: float = 100.0,

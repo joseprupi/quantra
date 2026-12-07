@@ -186,6 +186,7 @@ _COMMON_RESPONSES: dict[int | str, dict[str, Any]] = {
     },
 )
 async def price_bond_fixed(
+    *,
     payload: FixedBondPriceRequest,
     http_request: Request,
     ctx: AuthContext = Depends(get_auth_context),
@@ -310,9 +311,9 @@ async def price_bond_fixed(
                 engine_started,
                 assembled_request,
                 ctx,
-                payload,
-                assembled,
-                started_ms,
+                payload=payload,
+                assembled=assembled,
+                started_ms=started_ms,
             ) from exc
 
         # success path: record the engine_request stage (exact wire bytes
@@ -413,6 +414,7 @@ async def price_bond_floating(
     # per-stage trace instrumentation. The stage recording itself is
     # already factored into shared helpers; the remaining length is
     # irreducible orchestration, not duplication.
+    *,
     payload: FloatingBondPriceRequest,
     http_request: Request,
     ctx: AuthContext = Depends(get_auth_context),
@@ -553,9 +555,9 @@ async def price_bond_floating(
                 engine_started,
                 assembled_request,
                 ctx,
-                payload,
-                assembled,
-                started_ms,
+                payload=payload,
+                assembled=assembled,
+                started_ms=started_ms,
             ) from exc
 
         # success path: record the engine_request stage (exact wire bytes
@@ -764,6 +766,7 @@ def _on_engine_failure_fixed(
     engine_started: float,
     assembled_request: AssembledFixedBondRequest,
     ctx: AuthContext,
+    *,
     payload: FixedBondPriceRequest,
     assembled: FixedAssemblerOutput,
     started_ms: float,
@@ -792,6 +795,7 @@ def _on_engine_failure_floating(
     engine_started: float,
     assembled_request: AssembledFloatingBondRequest,
     ctx: AuthContext,
+    *,
     payload: FloatingBondPriceRequest,
     assembled: FloatingAssemblerOutput,
     started_ms: float,

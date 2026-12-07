@@ -30,12 +30,18 @@ updates:
       - dependency-name: "*"
         update-types:
           - version-update:semver-major
+      # 0.5 needs eslint 10, a major not taken yet.
+      - dependency-name: eslint-plugin-react-refresh
+        versions:
+          - ">=0.5.0"
 
   - package-ecosystem: uv
     directory: /backend
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
+    # Update uv.lock only; the pyproject lower bounds stay where they are.
+    versioning-strategy: lockfile-only
     groups:
       uv-minor-patch:
         update-types:

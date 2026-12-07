@@ -477,6 +477,7 @@ def _map_curve(
     quote_map: Mapping[str, float],
     allowed_index_ids: frozenset[str],
     default_reference_date: str,
+    *,
     warnings: list[ItemWarning],
 ) -> MappedItem:
     """``rates.curves[]`` (engine ``TermStructure``) → ``CurveCreate`` values.
@@ -1036,7 +1037,7 @@ def map_document(
         ENTITY_CURVE,
         "pricing.rates.curves[{i}]",
         lambda raw, path: _map_curve(
-            raw, path, quote_map, allowed_index_ids, default_ref, out.warnings
+            raw, path, quote_map, allowed_index_ids, default_ref, warnings=out.warnings
         ),
         out,
     )

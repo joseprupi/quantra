@@ -118,6 +118,7 @@ async def block_status(
     ),
 )
 async def build_blocks(
+    *,
     book_id: UUID,
     payload: TradeBlockBuildRequest | None = None,
     ctx: AuthContext = Depends(get_auth_context),

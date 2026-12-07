@@ -76,6 +76,7 @@ def _spec(run: dict[str, Any]) -> tuple[dict[str, Any], list[dict[str, Any]]]:
     ),
 )
 async def sensitivities(
+    *,
     run_id: UUID,
     ctx: AuthContext = Depends(get_auth_context),
     ro: AsyncEngine = Depends(get_app_ro_engine),

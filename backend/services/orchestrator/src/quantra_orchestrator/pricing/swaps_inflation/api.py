@@ -186,6 +186,7 @@ _COMMON_RESPONSES: dict[int | str, dict[str, Any]] = {
     },
 )
 async def price_swap_inflation(
+    *,
     payload: InflationSwapPriceRequest,
     http_request: Request,
     ctx: AuthContext = Depends(get_auth_context),
@@ -342,9 +343,9 @@ async def price_swap_inflation(
                 engine_started,
                 assembled_request,
                 ctx,
-                payload,
-                assembled,
-                started_ms,
+                payload=payload,
+                assembled=assembled,
+                started_ms=started_ms,
             ) from exc
 
         # success path: record the engine_request stage (exact wire bytes
@@ -488,6 +489,7 @@ def _on_engine_failure(
     engine_started: float,
     assembled_request: AssembledInflationSwapRequest,
     ctx: AuthContext,
+    *,
     payload: InflationSwapPriceRequest,
     assembled: AssemblerOutput,
     started_ms: float,

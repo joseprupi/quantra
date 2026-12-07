@@ -331,6 +331,7 @@ def test_cross_tenant_read_returns_404(
     api_key_b: str,
     owner_a: str,
     owner_b: str,
+    *,
     fake_ro_engine: Any,
 ) -> None:
     target_id = uuid.uuid4()

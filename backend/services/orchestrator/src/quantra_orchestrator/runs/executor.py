@@ -321,7 +321,7 @@ class _ClientHooks:
             out.append((at, size))
         return out
 
-    def on_call(
+    def on_call(  # noqa: PLR0917 -- the batch client calls it with six positional values
         self,
         method: str,
         group: int,
@@ -1096,7 +1096,7 @@ class TaskExecutor:
             engine_batch.CODECS[product.kind],
             planned,
             lambda plan, start, end, results: self._client_priced(
-                product, stats, plan, start, end, results
+                product, stats, plan, start, end=end, results=results
             ),
         )
         if cap is None:
@@ -1650,9 +1650,9 @@ class TaskExecutor:
         rpc: EngineRpc,
         response: bytes,
         pairs: list[tuple[Entry, PreparedMarket]],
+        *,
         resolved: Any,  # noqa: ANN401 -- a resolved market
         shared: dict[str, Any],
-        *,
         price_only: bool,
     ) -> list[float | None]:
         """A scenario response's NPVs in request order (the ``npvs`` vector of a
@@ -1709,6 +1709,7 @@ class TaskExecutor:
             blocks: list[fb_blocks.Block],
             rpc: EngineRpc,
             tpl: fb_blocks.Template,
+            *,
             pricing: fb_blocks.Block | None,
             resolved: Any,  # noqa: ANN401
             shared: dict[str, Any],
@@ -1744,8 +1745,26 @@ class TaskExecutor:
                     continue
                 if splittable and len(pairs) > 1:
                     mid = len(pairs) // 2
-                    await send(idx, pairs[:mid], blocks[:mid], rpc, tpl, pricing, resolved, shared)
-                    await send(idx, pairs[mid:], blocks[mid:], rpc, tpl, pricing, resolved, shared)
+                    await send(
+                        idx,
+                        pairs[:mid],
+                        blocks[:mid],
+                        rpc,
+                        tpl,
+                        pricing=pricing,
+                        resolved=resolved,
+                        shared=shared,
+                    )
+                    await send(
+                        idx,
+                        pairs[mid:],
+                        blocks[mid:],
+                        rpc,
+                        tpl,
+                        pricing=pricing,
+                        resolved=resolved,
+                        shared=shared,
+                    )
                     return
                 for entry, _m in pairs:
                     self._sens_record(idx, entry, None, error)
@@ -1754,7 +1773,13 @@ class TaskExecutor:
             t0 = time.perf_counter()
             try:
                 npvs = self._scenario_npvs(
-                    product, rpc, response, pairs, resolved, shared, price_only=price_only
+                    product,
+                    rpc,
+                    response,
+                    pairs,
+                    resolved=resolved,
+                    shared=shared,
+                    price_only=price_only,
                 )
             except Exception as err:
                 _s, error, _sp = classify(err)
@@ -1843,9 +1868,9 @@ class TaskExecutor:
                                 blocks[a:b],
                                 s_rpc,
                                 s_tpl,
-                                s_pricing,
-                                s_resolved,
-                                market.shared_inputs,
+                                pricing=s_pricing,
+                                resolved=s_resolved,
+                                shared=market.shared_inputs,
                             )
                         )
         # Several scenarios' requests in flight together (the limiter bounds them).
@@ -2251,6 +2276,7 @@ class TaskExecutor:
         stats: ProductStats,
         plan: _ClientGroup,
         start: int,
+        *,
         end: int,
         results: Sequence[Any],
     ) -> None:

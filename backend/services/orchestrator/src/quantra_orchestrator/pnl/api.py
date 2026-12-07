@@ -385,6 +385,7 @@ async def post_report(
 
 @router.get("", response_model=PnlReportPage, summary="List P&L reports (newest first)")
 async def list_reports(
+    *,
     ctx: AuthContext = Depends(get_auth_context),
     ro: AsyncEngine = Depends(get_app_ro_engine),
     book_id: UUID | None = Query(default=None),
@@ -437,6 +438,7 @@ async def read_report(
     ),
 )
 async def report_lines(
+    *,
     report_id: str,
     ctx: AuthContext = Depends(get_auth_context),
     ro: AsyncEngine = Depends(get_app_ro_engine),
