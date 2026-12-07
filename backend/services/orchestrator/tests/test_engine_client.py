@@ -79,6 +79,7 @@ from quantra_orchestrator.engine import (
 )
 from quantra_orchestrator.engine.grpc_backend import (
     ENGINE_RPC_METHOD_PATHS,
+    _with_request_id_metadata,
     grpc_status_code_name,
     translate_aio_rpc_error,
 )
@@ -951,6 +952,29 @@ def test_request_id_interceptor_is_constructible() -> None:
 
     interceptor = RequestIdInterceptor()
     assert isinstance(interceptor, grpc.aio.UnaryUnaryClientInterceptor)
+
+
+def test_request_id_metadata_keeps_existing_pairs() -> None:
+    """Existing metadata, including a repeated key, is copied value by value."""
+
+    existing = grpc.aio.Metadata(("authorization", "Bearer t"), ("x-tag", "a"), ("x-tag", "b"))
+    details = grpc.aio.ClientCallDetails(
+        method="/quantra.QuantraServer/PriceFixedRateBond",
+        timeout=5.0,
+        metadata=existing,
+        credentials=None,
+        wait_for_ready=None,
+    )
+
+    new = _with_request_id_metadata(details, "req-1")
+
+    assert new.metadata is not None
+    assert list(new.metadata) == [
+        ("authorization", "Bearer t"),
+        ("x-tag", "a"),
+        ("x-tag", "b"),
+        ("x-request-id", "req-1"),
+    ]
 
 
 # --- gRPC translation helpers ----------------------------------------------

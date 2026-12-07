@@ -31,7 +31,7 @@ ENV NODE_OPTIONS=--max-old-space-size=4096
 RUN npm run build
 
 # Stage 2: serve the static files
-FROM nginxinc/nginx-unprivileged:1.27-alpine AS serve
+FROM nginxinc/nginx-unprivileged:1.31-alpine AS serve
 
 LABEL org.opencontainers.image.title="quantra-portal" \
       org.opencontainers.image.description="Quantra portal: browser UI for the Quantra derivatives pricing platform" \

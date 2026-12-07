@@ -150,9 +150,10 @@ def _with_request_id_metadata(details: ClientCallDetails, request_id: str) -> Cl
 
     new_metadata = Metadata()
     if details.metadata is not None:
-        # ``Metadata`` is a Mapping; iteration yields keys, so use
-        # ``.items()`` to preserve duplicate keys via ``add()``.
-        for key, value in details.metadata.items():
+        # Iterating ``Metadata`` yields one ``(key, value)`` pair per
+        # value, so repeated keys survive. ``.items()`` would yield
+        # ``(key, [values])`` and add the whole list as one value.
+        for key, value in details.metadata:
             new_metadata.add(key, value)
     new_metadata.add(REQUEST_ID_METADATA_KEY, request_id)
     return ClientCallDetails(

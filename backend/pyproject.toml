@@ -215,6 +215,9 @@ testpaths = [
     "services/md_ingester/tests",
 ]
 asyncio_mode = "auto"
+# Every async fixture is function scoped; say so explicitly (pytest-asyncio
+# warns when unset, and pytest >= 9.2 turns that warning into an error here).
+asyncio_default_fixture_loop_scope = "function"
 markers = [
     # Opt-in lanes, skipped unless their environment variables are set (see
     # docs/development.md, "Tests against live services"):
@@ -251,4 +254,8 @@ filterwarnings = [
     # Starlette >= 1.3 suggests the httpx2 package for its TestClient; httpx
     # still works. Not our code's warning.
     "ignore:Using `httpx` with `starlette.testclient` is deprecated:UserWarning",
+    # pytest >= 9.2 deprecates the CallSpec2 name that the anyio pytest plugin
+    # (anyio < 4.16) imports. anyio 4.16 fixes it but deprecates names the
+    # pinned Starlette still imports. Not our code's warning.
+    "ignore:_pytest.python.CallSpec2 has been renamed:pytest.PytestRemovedIn10Warning",
 ]
