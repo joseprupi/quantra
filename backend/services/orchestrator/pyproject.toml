@@ -74,7 +74,7 @@ test = [
     # FastAPI's TestClient pulls httpx; quantra-common already exposes it
     # transitively but listing it here keeps the test dependency intent
     # explicit and survives any future tightening of the shared deps.
-    "httpx>=0.27",
+    "httpx>=0.29.0",
 ]
 
 [tool.hatch.build.targets.wheel]
