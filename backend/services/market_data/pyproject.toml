@@ -21,7 +21,7 @@ dependencies = [
     # FastAPI/SQLAlchemy/asyncpg/pydantic come transitively from quantra-common.
     # uvicorn is the production server entry point and is service-local because
     # the orchestrator and ingester pick their own runners.
-    "uvicorn[standard]>=0.30",
+    "uvicorn[standard]>=0.55.0",
 ]
 
 [project.optional-dependencies]
