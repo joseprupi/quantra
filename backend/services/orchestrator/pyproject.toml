@@ -43,7 +43,7 @@ dependencies = [
     # runtime dep so the engine's release cadence doesn't tug on
     # every monorepo service. The engine client builds
     # the channel + interceptor here using grpc.aio.
-    "grpcio>=1.66.0",
+    "grpcio>=1.86.0",
     # flatbuffers is the orchestrator's request/response wire codec for
     # every engine RPC. The vendored engine-schema bindings live in
     # ``quantra_common.engine_client._generated.quantra.*``; they
