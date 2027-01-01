@@ -96,7 +96,7 @@ services:
   # (github.com/joseprupi/quantraserver), gRPC on :50051 inside the network.
   # An empty QUANTRA_ENGINE_COMMAND keeps the image's own entrypoint.
   quantra-engine:
-    image: ${QUANTRA_ENGINE_IMAGE:-ghcr.io/joseprupi/quantra-server:0.17.5}
+    image: ${QUANTRA_ENGINE_IMAGE:-ghcr.io/joseprupi/quantra-server:0.18.0}
     # The engine image is published for amd64 only; arm64 hosts run it
     # under emulation.
     platform: linux/amd64
